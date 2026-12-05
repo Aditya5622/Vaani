@@ -8,6 +8,7 @@
   <!-- PWA Configuration -->
   <link rel="manifest" href="/static/manifest.json">
   <meta name="theme-color" content="#0c0e12">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
@@ -1158,23 +1159,35 @@
       doc.save('Vaani_OCR_Report.pdf');
     });
 
-    // 9. LocalStorage History
+    // 9. LocalStorage History (Crash-Proof Safe Render)
     const historyList = document.getElementById('historyList');
     const clearHistoryBtn = document.getElementById('clearHistoryBtn');
     function saveHistory(srcTxt, tgtTxt, sLang, tLang) {
+      if (!srcTxt || !tgtTxt) return;
       const items = JSON.parse(localStorage.getItem('vaani_history') || '[]');
       items.unshift({ srcTxt, tgtTxt, sLang, tLang });
       localStorage.setItem('vaani_history', JSON.stringify(items.slice(0, 20)));
       renderHistory();
     }
     function renderHistory() {
-      const items = JSON.parse(localStorage.getItem('vaani_history') || '[]');
-      historyList.innerHTML = items.map(i => `
-        <div class="history-item">
-          <div><strong>${i.sLang.toUpperCase()}→${i.tLang.toUpperCase()}:</strong> ${i.srcTxt} → <em>${i.tgtTxt}</em></div>
-          <button class="mini-btn" onclick="speakText('${i.tgtTxt.replace(/'/g, "\\'")}', '${i.tLang}')">🔊</button>
-        </div>
-      `).join('');
+      try {
+        const items = JSON.parse(localStorage.getItem('vaani_history') || '[]');
+        if (!Array.isArray(items)) return;
+        historyList.innerHTML = items.map(i => {
+          if (!i || !i.tgtTxt || !i.srcTxt) return '';
+          const safeText = String(i.tgtTxt).replace(/'/g, "\\'");
+          const sLang = (i.sLang || 'en').toUpperCase();
+          const tLang = (i.tLang || 'hi').toUpperCase();
+          return `
+            <div class="history-item">
+              <div><strong>${sLang}→${tLang}:</strong> ${i.srcTxt} → <em>${i.tgtTxt}</em></div>
+              <button class="mini-btn" onclick="speakText('${safeText}', '${i.tLang || 'hi'}')">🔊</button>
+            </div>
+          `;
+        }).join('');
+      } catch (e) {
+        localStorage.removeItem('vaani_history');
+      }
     }
     clearHistoryBtn.addEventListener('click', () => {
       localStorage.removeItem('vaani_history');
@@ -1330,102 +1343,110 @@
     }
 
     createRoomBtn.addEventListener('click', async () => {
-      if (!window.vaaniAuth?.currentUser) {
-        alert('Please Sign in with Google at the top first to start a Meet.');
-        return;
-      }
-      await initMediaDevices();
-      const { doc, setDoc, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp } = window.vaaniFirestoreTools;
-      const db = window.vaaniDb;
-
-      currentRoomId = Math.random().toString(36).substring(2, 8).toUpperCase();
-      const roomRef = doc(db, 'meetings', currentRoomId);
-      peerConnection = new RTCPeerConnection(rtcConfig);
-
-      localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
-      peerConnection.ontrack = (event) => {
-        remoteVideo.srcObject = event.streams[0];
-        updatePartnerAudioDucking();
-      };
-
-      const callerCandidates = collection(roomRef, 'callerCandidates');
-      peerConnection.onicecandidate = (e) => {
-        if (e.candidate) addDoc(callerCandidates, e.candidate.toJSON());
-      };
-
-      const offer = await peerConnection.createOffer();
-      await peerConnection.setLocalDescription(offer);
-      await setDoc(roomRef, { offer: { type: offer.type, sdp: offer.sdp } });
-
-      onSnapshot(roomRef, async (snap) => {
-        const data = snap.data();
-        if (!peerConnection.currentRemoteDescription && data?.answer) {
-          await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+      try {
+        if (!window.vaaniAuth?.currentUser) {
+          alert('Please Sign in with Google at the top first to start a Meet.');
+          return;
         }
-      });
+        await initMediaDevices();
+        const { doc, setDoc, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp } = window.vaaniFirestoreTools;
+        const db = window.vaaniDb;
 
-      onSnapshot(collection(roomRef, 'calleeCandidates'), (snap) => {
-        snap.docChanges().forEach(change => {
-          if (change.type === 'added') {
-            peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+        currentRoomId = Math.random().toString(36).substring(2, 8).toUpperCase();
+        const roomRef = doc(db, 'meetings', currentRoomId);
+        peerConnection = new RTCPeerConnection(rtcConfig);
+
+        localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+        peerConnection.ontrack = (event) => {
+          remoteVideo.srcObject = event.streams[0];
+          updatePartnerAudioDucking();
+        };
+
+        const callerCandidates = collection(roomRef, 'callerCandidates');
+        peerConnection.onicecandidate = (e) => {
+          if (e.candidate) addDoc(callerCandidates, e.candidate.toJSON());
+        };
+
+        const offer = await peerConnection.createOffer();
+        await peerConnection.setLocalDescription(offer);
+        await setDoc(roomRef, { offer: { type: offer.type, sdp: offer.sdp } });
+
+        onSnapshot(roomRef, async (snap) => {
+          const data = snap.data();
+          if (!peerConnection.currentRemoteDescription && data?.answer) {
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
           }
         });
-      });
 
-      displayRoomId.innerText = currentRoomId;
-      meetLobby.style.display = 'none';
-      activeMeetArea.style.display = 'block';
-      startMeetSpeechTranslator(db, collection, addDoc, serverTimestamp);
-      listenToPartnerCaptions(db, collection, query, orderBy, onSnapshot);
+        onSnapshot(collection(roomRef, 'calleeCandidates'), (snap) => {
+          snap.docChanges().forEach(change => {
+            if (change.type === 'added') {
+              peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+            }
+          });
+        });
+
+        displayRoomId.innerText = currentRoomId;
+        meetLobby.style.display = 'none';
+        activeMeetArea.style.display = 'block';
+        startMeetSpeechTranslator(db, collection, addDoc, serverTimestamp);
+        listenToPartnerCaptions(db, collection, query, orderBy, onSnapshot);
+      } catch (err) {
+        alert('Meet Error: ' + err.message);
+      }
     });
 
     joinRoomBtn.addEventListener('click', async () => {
-      if (!window.vaaniAuth?.currentUser) {
-        alert('Please Sign in with Google at the top first to join a Meet.');
-        return;
-      }
-      const code = roomCodeInput.value.trim().toUpperCase();
-      if (!code) return alert('Please enter a Room ID');
+      try {
+        if (!window.vaaniAuth?.currentUser) {
+          alert('Please Sign in with Google at the top first to join a Meet.');
+          return;
+        }
+        const code = roomCodeInput.value.trim().toUpperCase();
+        if (!code) return alert('Please enter a Room ID');
 
-      await initMediaDevices();
-      const { doc, getDoc, updateDoc, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp } = window.vaaniFirestoreTools;
-      const db = window.vaaniDb;
+        await initMediaDevices();
+        const { doc, getDoc, updateDoc, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp } = window.vaaniFirestoreTools;
+        const db = window.vaaniDb;
 
-      currentRoomId = code;
-      const roomRef = doc(db, 'meetings', currentRoomId);
-      const roomSnap = await getDoc(roomRef);
-      if (!roomSnap.exists()) return alert('Room not found!');
+        currentRoomId = code;
+        const roomRef = doc(db, 'meetings', currentRoomId);
+        const roomSnap = await getDoc(roomRef);
+        if (!roomSnap.exists()) return alert('Room not found!');
 
-      peerConnection = new RTCPeerConnection(rtcConfig);
-      localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
-      peerConnection.ontrack = (event) => {
-        remoteVideo.srcObject = event.streams[0];
-        updatePartnerAudioDucking();
-      };
+        peerConnection = new RTCPeerConnection(rtcConfig);
+        localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+        peerConnection.ontrack = (event) => {
+          remoteVideo.srcObject = event.streams[0];
+          updatePartnerAudioDucking();
+        };
 
-      const calleeCandidates = collection(roomRef, 'calleeCandidates');
-      peerConnection.onicecandidate = (e) => {
-        if (e.candidate) addDoc(calleeCandidates, e.candidate.toJSON());
-      };
+        const calleeCandidates = collection(roomRef, 'calleeCandidates');
+        peerConnection.onicecandidate = (e) => {
+          if (e.candidate) addDoc(calleeCandidates, e.candidate.toJSON());
+        };
 
-      await peerConnection.setRemoteDescription(new RTCSessionDescription(roomSnap.data().offer));
-      const answer = await peerConnection.createAnswer();
-      await peerConnection.setLocalDescription(answer);
-      await updateDoc(roomRef, { answer: { type: answer.type, sdp: answer.sdp } });
+        await peerConnection.setRemoteDescription(new RTCSessionDescription(roomSnap.data().offer));
+        const answer = await peerConnection.createAnswer();
+        await peerConnection.setLocalDescription(answer);
+        await updateDoc(roomRef, { answer: { type: answer.type, sdp: answer.sdp } });
 
-      onSnapshot(collection(roomRef, 'callerCandidates'), (snap) => {
-        snap.docChanges().forEach(change => {
-          if (change.type === 'added') {
-            peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
-          }
+        onSnapshot(collection(roomRef, 'callerCandidates'), (snap) => {
+          snap.docChanges().forEach(change => {
+            if (change.type === 'added') {
+              peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+            }
+          });
         });
-      });
 
-      displayRoomId.innerText = currentRoomId;
-      meetLobby.style.display = 'none';
-      activeMeetArea.style.display = 'block';
-      startMeetSpeechTranslator(db, collection, addDoc, serverTimestamp);
-      listenToPartnerCaptions(db, collection, query, orderBy, onSnapshot);
+        displayRoomId.innerText = currentRoomId;
+        meetLobby.style.display = 'none';
+        activeMeetArea.style.display = 'block';
+        startMeetSpeechTranslator(db, collection, addDoc, serverTimestamp);
+        listenToPartnerCaptions(db, collection, query, orderBy, onSnapshot);
+      } catch (err) {
+        alert('Join Error: ' + err.message);
+      }
     });
 
     leaveRoomBtn.addEventListener('click', () => {
