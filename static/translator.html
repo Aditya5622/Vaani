@@ -1,906 +1,1464 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-L72WS83RWB"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vaani — Voice, Meet &amp; AI Translation Hub</title>
 
-      gtag('config', 'G-L72WS83RWB');
-    </script>
+  <!-- PWA Configuration -->
+  <link rel="manifest" href="/static/manifest.json">
+  <meta name="theme-color" content="#0c0e12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vaani - Voice & AI Translation Hub</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
 
-    <!-- PWA Configuration -->
-    <link rel="manifest" href="/static/manifest.json">
-    <meta name="theme-color" content="#0c0e12">
+  <!-- Client-side PDF & OCR Engines -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600&display=swap" rel="stylesheet">
-    <!-- Client-side PDF & OCR Engines -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-    <style>
-        /* CSS Theme Variables */
-        :root[data-theme="dark"] {
-            --bg-canvas: #0c0e12;
-            --surface-card: #13171f;
-            --surface-inner: #1a202c;
-            --surface-output: #11141b;
-            --border-glass: rgba(255, 255, 255, 0.08);
-            --border-hover: rgba(255, 255, 255, 0.2);
+  <style>
+    :root[data-theme="dark"] {
+      --bg-canvas: #0c0e12;
+      --surface-card: #13171f;
+      --surface-inner: #1a202c;
+      --surface-output: #11141b;
+      --border-glass: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(255, 255, 255, 0.2);
+      --text-heading: #f8fafc;
+      --text-body: #cbd5e1;
+      --text-muted: #828d9d;
+      --text-dim: #525c6a;
+      --soft-blue-bg: rgba(30, 64, 175, 0.35);
+      --soft-blue-border: rgba(96, 165, 250, 0.4);
+      --soft-blue-hover: rgba(37, 99, 235, 0.5);
+      --accent-primary: #3b82f6;
+      --accent-emerald: #10b981;
+      --accent-danger: #ef4444;
+    }
 
-            --text-heading: #f8fafc;
-            --text-body: #cbd5e1;
-            --text-muted: #828d9d;
-            --text-dim: #525c6a;
+    :root[data-theme="light"] {
+      --bg-canvas: #f1f5f9;
+      --surface-card: #ffffff;
+      --surface-inner: #f8fafc;
+      --surface-output: #f1f5f9;
+      --border-glass: rgba(15, 23, 42, 0.1);
+      --border-hover: rgba(15, 23, 42, 0.25);
+      --text-heading: #0f172a;
+      --text-body: #334155;
+      --text-muted: #64748b;
+      --text-dim: #94a3b8;
+      --soft-blue-bg: rgba(59, 130, 246, 0.12);
+      --soft-blue-border: rgba(59, 130, 246, 0.35);
+      --soft-blue-hover: rgba(59, 130, 246, 0.22);
+      --accent-primary: #2563eb;
+      --accent-emerald: #059669;
+      --accent-danger: #dc2626;
+    }
 
-            --soft-blue-bg: rgba(30, 64, 175, 0.35);
-            --soft-blue-border: rgba(96, 165, 250, 0.4);
-            --soft-blue-hover: rgba(37, 99, 235, 0.5);
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+    }
 
-            --card-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-            --glass-btn-bg: rgba(255, 255, 255, 0.04);
-            --active-tab-bg: rgba(255, 255, 255, 0.08);
+    body {
+      background: var(--bg-canvas);
+      color: var(--text-body);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      padding: 14px;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
 
-            --bubble-left-bg: rgba(16, 185, 129, 0.12);
-            --bubble-left-border: rgba(16, 185, 129, 0.3);
-            --bubble-right-bg: rgba(37, 99, 235, 0.15);
-            --bubble-right-border: rgba(96, 165, 250, 0.3);
-        }
+    .app-container {
+      width: 100%;
+      max-width: 500px;
+      background: var(--surface-card);
+      border: 1px solid var(--border-glass);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
 
-        :root[data-theme="light"] {
-            --bg-canvas: #f1f5f9;
-            --surface-card: #ffffff;
-            --surface-inner: #f8fafc;
-            --surface-output: #f1f5f9;
-            --border-glass: rgba(0, 0, 0, 0.08);
-            --border-hover: rgba(0, 0, 0, 0.2);
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
 
-            --text-heading: #0f172a;
-            --text-body: #334155;
-            --text-muted: #64748b;
-            --text-dim: #94a3b8;
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
 
-            --soft-blue-bg: #2563eb;
-            --soft-blue-border: #1d4ed8;
-            --soft-blue-hover: #1e40af;
+    .brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2563eb, #10b981);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      color: #fff;
+      font-weight: 700;
+    }
 
-            --card-shadow: 0 16px 36px rgba(0, 0, 0, 0.08);
-            --glass-btn-bg: rgba(0, 0, 0, 0.04);
-            --active-tab-bg: #ffffff;
+    .brand h1 {
+      font-size: 18px;
+      color: var(--text-heading);
+      font-weight: 700;
+      line-height: 1.1;
+    }
 
-            --bubble-left-bg: #ecfdf5;
-            --bubble-left-border: #a7f3d0;
-            --bubble-right-bg: #eff6ff;
-            --bubble-right-border: #bfdbfe;
-        }
+    .brand p {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
 
-        :root {
-            --mic-green-bg: #059669;
-            --mic-green-hover: #10b981;
-            --mic-blue-bg: #2563eb;
-            --mic-blue-hover: #3b82f6;
-            --radius-outer: 22px;
-            --radius-inner: 14px;
-        }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', -apple-system, sans-serif;
-            -webkit-tap-highlight-color: transparent;
-            transition: background-color 0.25s ease, border-color 0.25s ease, color 0.2s ease;
-        }
+    .theme-toggle-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border-glass);
+      background: var(--surface-inner);
+      color: var(--text-heading);
+      cursor: pointer;
+      font-size: 15px;
+    }
 
-        body {
-            background-color: var(--bg-canvas);
-            color: var(--text-body);
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: flex-start;
-            padding: 24px 14px;
-        }
+    .status-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--surface-inner);
+      border: 1px solid var(--border-glass);
+      color: var(--text-heading);
+    }
 
-        .app-container {
-            width: 100%;
-            max-width: 490px;
-            background: var(--surface-card);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius-outer);
-            padding: 22px 18px;
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-            box-shadow: var(--card-shadow);
-            margin-bottom: 30px;
-        }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #10b981;
+    }
 
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-        }
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .brand-badge {
-            width: 38px;
-            height: 38px;
-            background: var(--surface-inner);
-            border: 1px solid var(--border-glass);
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 19px;
-        }
-        .brand h1 {
-            font-size: 18px;
-            font-weight: 700;
-            color: var(--text-heading);
-            letter-spacing: -0.3px;
-        }
-        .brand p {
-            font-size: 11px;
-            color: var(--text-muted);
-        }
+    .status-chip.offline .status-dot {
+      background: #ef4444;
+    }
 
-        .header-actions {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .theme-toggle-btn {
-            background: var(--surface-inner);
-            border: 1px solid var(--border-glass);
-            color: var(--text-heading);
-            width: 34px;
-            height: 34px;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            font-size: 15px;
-            flex-shrink: 0;
-        }
-        .theme-toggle-btn:hover {
-            border-color: var(--border-hover);
-        }
+    /* Google Auth Strip */
+    .auth-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface-inner);
+      border: 1px solid var(--border-glass);
+      border-radius: 12px;
+      padding: 8px 12px;
+      gap: 8px;
+    }
 
-        .status-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            padding: 4px 9px;
-            background: rgba(16, 185, 129, 0.12);
-            border: 1px solid rgba(16, 185, 129, 0.3);
-            border-radius: 999px;
-            font-size: 11px;
-            color: #10b981;
-            font-weight: 600;
-            flex-shrink: 0;
-        }
-        .status-dot {
-            width: 6px;
-            height: 6px;
-            background: #10b981;
-            border-radius: 50%;
-        }
+    .google-signin-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--soft-blue-bg);
+      border: 1px solid var(--soft-blue-border);
+      color: var(--text-heading);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
 
-        /* Compact Google Sign-In Bar matching Vaani Theme */
-        .auth-strip {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            background: var(--surface-inner);
-            border: 1px solid var(--border-glass);
-            border-radius: 12px;
-            padding: 7px 12px;
-            gap: 8px;
-        }
-        .auth-hint {
-            font-size: 11px;
-            color: var(--text-muted);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .google-signin-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: var(--glass-btn-bg);
-            border: 1px solid var(--border-glass);
-            color: var(--text-heading);
-            padding: 5px 11px;
-            border-radius: 8px;
-            font-size: 11.5px;
-            font-weight: 600;
-            cursor: pointer;
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
-        .google-signin-btn:hover {
-            border-color: var(--border-hover);
-            background: var(--active-tab-bg);
-        }
-        .user-chip {
-            display: none;
-            align-items: center;
-            justify-content: space-between;
-            width: 100%;
-            gap: 8px;
-        }
-        .user-chip-left {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            min-width: 0;
-        }
-        .user-avatar {
-            width: 26px;
-            height: 26px;
-            border-radius: 50%;
-            object-fit: cover;
-            border: 1px solid var(--border-hover);
-            flex-shrink: 0;
-        }
-        .user-meta {
-            display: flex;
-            flex-direction: column;
-            min-width: 0;
-        }
-        .user-meta-name {
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text-heading);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .user-meta-email {
-            font-size: 10px;
-            color: var(--text-muted);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-        .logout-mini-btn {
-            background: rgba(239, 68, 68, 0.12);
-            border: 1px solid rgba(239, 68, 68, 0.25);
-            color: #f87171;
-            padding: 4px 9px;
-            border-radius: 7px;
-            font-size: 10.5px;
-            font-weight: 600;
-            cursor: pointer;
-            flex-shrink: 0;
-        }
-        .logout-mini-btn:hover {
-            background: rgba(239, 68, 68, 0.22);
-        }
+    .user-pill {
+      display: none;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
 
-        /* 3-Mode Selector */
-        .mode-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
-            gap: 6px;
-            background: var(--surface-inner);
-            padding: 4px;
-            border-radius: 12px;
-            border: 1px solid var(--border-glass);
-        }
-        .mode-btn {
-            background: transparent;
-            border: none;
-            padding: 9px 4px;
-            border-radius: 8px;
-            color: var(--text-muted);
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 5px;
-        }
-        .mode-btn.active {
-            background: var(--active-tab-bg);
-            color: var(--text-heading);
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-        }
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow: hidden;
+    }
 
-        .lang-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            background: var(--surface-inner);
-            border: 1px solid var(--border-glass);
-            border-radius: 12px;
-            padding: 6px 12px;
-            gap: 8px;
-        }
-        .lang-select {
-            flex: 1;
-            background: transparent;
-            border: none;
-            color: var(--text-heading);
-            font-size: 13px;
-            font-weight: 600;
-            outline: none;
-            cursor: pointer;
-            text-align: center;
-        }
-        .lang-select option {
-            background: var(--surface-card);
-            color: var(--text-heading);
-        }
-        .swap-btn {
-            background: var(--glass-btn-bg);
-            border: 1px solid var(--border-glass);
-            color: var(--text-muted);
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-        }
-        .swap-btn:hover {
-            transform: rotate(180deg);
-            color: var(--text-heading);
-            border-color: var(--border-hover);
-        }
+    .user-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
 
-        .card-box {
-            background: var(--surface-inner);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius-inner);
-            padding: 14px 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 11px;
-            letter-spacing: 0.5px;
-            color: var(--text-dim);
-            font-weight: 600;
-        }
-        textarea {
-            width: 100%;
-            background: transparent;
-            border: none;
-            color: var(--text-heading);
-            font-size: 15px;
-            line-height: 1.6;
-            resize: none;
-            outline: none;
-            min-height: 75px;
-        }
-        textarea::placeholder {
-            color: var(--text-dim);
-        }
-        .card-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-        .glass-btn {
-            background: var(--glass-btn-bg);
-            border: 1px solid var(--border-glass);
-            color: var(--text-muted);
-            padding: 5px 12px;
-            border-radius: 8px;
-            font-size: 12px;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-        }
-        .glass-btn:hover {
-            color: var(--text-heading);
-            border-color: var(--border-hover);
-        }
+    .user-meta {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
 
-        .btn-translate {
-            background: var(--soft-blue-bg);
-            border: 1px solid var(--soft-blue-border);
-            color: #ffffff;
-            padding: 12px;
-            border-radius: 12px;
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
-        .btn-translate:hover {
-            background: var(--soft-blue-hover);
-        }
+    .user-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-heading);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
-        .output-box {
-            background: var(--surface-output);
-        }
-        .output-text {
-            font-size: 14px;
-            line-height: 1.6;
-            min-height: 55px;
-            color: var(--text-heading);
-            font-weight: 500;
-            white-space: pre-wrap;
-            word-break: break-word;
-        }
-        .output-placeholder {
-            color: var(--text-dim);
-            font-style: italic;
-        }
+    .user-email {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
 
-        .mic-hub {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 6px;
-            padding-top: 2px;
-        }
-        .mic-btn {
-            width: 58px;
-            height: 58px;
-            border-radius: 50%;
-            background: var(--mic-green-bg);
-            border: none;
-            outline: none;
-            color: #ffffff;
-            font-size: 26px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 6px 18px rgba(5, 150, 105, 0.35);
-        }
-        .mic-btn.recording, .convo-mic-btn.recording {
-            background: #dc2626 !important;
-            animation: pulse-ring 1.3s infinite;
-        }
+    .signout-btn {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
 
-        @keyframes pulse-ring {
-            0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.5); }
-            70% { box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
-        }
+    /* 4-Mode Selector */
+    .mode-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: var(--surface-inner);
+      padding: 5px;
+      border-radius: 14px;
+      border: 1px solid var(--border-glass);
+    }
 
-        /* 2-Way View */
-        #conversationView {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-        .convo-toolbar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0 4px;
-        }
-        .convo-chat-box {
-            background: var(--surface-inner);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius-inner);
-            padding: 14px;
-            min-height: 250px;
-            max-height: 320px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-        .chat-bubble {
-            max-width: 85%;
-            padding: 10px 14px;
-            border-radius: 14px;
-            font-size: 13px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            line-height: 1.4;
-        }
-        .chat-bubble.left {
-            align-self: flex-start;
-            background: var(--bubble-left-bg);
-            border: 1px solid var(--bubble-left-border);
-            border-bottom-left-radius: 3px;
-        }
-        .chat-bubble.right {
-            align-self: flex-end;
-            background: var(--bubble-right-bg);
-            border: 1px solid var(--bubble-right-border);
-            border-bottom-right-radius: 3px;
-        }
-        .bubble-label {
-            font-size: 10px;
-            font-weight: 700;
-            color: var(--text-dim);
-            text-transform: uppercase;
-        }
-        .bubble-orig { color: var(--text-muted); font-size: 12px; }
-        .bubble-trans { color: var(--text-heading); font-weight: 600; }
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 8px 4px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: 0.2s;
+    }
 
-        .convo-mic-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-            padding-top: 6px;
-        }
-        .person-card {
-            background: var(--surface-inner);
-            border: 1px solid var(--border-glass);
-            border-radius: var(--radius-inner);
-            padding: 14px 10px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-            text-align: center;
-        }
-        .person-title { font-size: 12px; font-weight: 700; color: var(--text-heading); }
-        .person-lang { font-size: 11px; color: var(--text-muted); }
-        .convo-mic-btn {
-            width: 54px;
-            height: 54px;
-            border-radius: 50%;
-            border: none;
-            color: #ffffff;
-            font-size: 22px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .btn-person1 { background: var(--mic-green-bg); box-shadow: 0 4px 12px rgba(5, 150, 105, 0.35); }
-        .btn-person2 { background: var(--mic-blue-bg); box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35); }
+    .mode-btn.active {
+      background: var(--soft-blue-bg);
+      color: var(--text-heading);
+      border: 1px solid var(--soft-blue-border);
+    }
 
-        /* Camera View */
-        #cameraView {
-            display: none;
-            flex-direction: column;
-            gap: 14px;
-        }
-        .ocr-drop-box {
-            background: var(--surface-inner);
-            border: 2px dashed var(--border-glass);
-            border-radius: var(--radius-inner);
-            padding: 24px 14px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            cursor: pointer;
-            text-align: center;
-        }
-        .ocr-drop-box:hover {
-            border-color: var(--soft-blue-border);
-        }
-        .ocr-icon { font-size: 36px; }
-        .ocr-preview-img {
-            max-width: 100%;
-            max-height: 180px;
-            border-radius: 8px;
-            display: none;
-            border: 1px solid var(--border-glass);
-            margin-top: 8px;
-        }
-        .ocr-status {
-            font-size: 12px;
-            color: #38bdf8;
-            font-weight: 500;
-            display: none;
-            text-align: center;
-        }
+    /* Language Selector Bar */
+    .lang-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
 
-        /* History */
-        .history-section {
-            border-top: 1px solid var(--border-glass);
-            padding-top: 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-        .history-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 12px;
-            color: var(--text-muted);
-            font-weight: 600;
-        }
-        .history-list {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            max-height: 200px;
-            overflow-y: auto;
-        }
-        .history-item {
-            background: var(--surface-inner);
-            border: 1px solid var(--border-glass);
-            border-radius: 10px;
-            padding: 10px 12px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            font-size: 13px;
-        }
-        .history-item .orig { color: var(--text-muted); font-size: 12px; }
-        .history-item .trans { color: var(--text-heading); font-weight: 600; }
-        .history-meta {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 10px;
-            color: var(--text-dim);
-            margin-top: 2px;
-        }
-        .history-btn {
-            background: transparent;
-            border: none;
-            color: var(--text-muted);
-            cursor: pointer;
-            font-size: 11px;
-        }
-    </style>
+    .lang-select {
+      flex: 1;
+      background: var(--surface-inner);
+      color: var(--text-heading);
+      border: 1px solid var(--border-glass);
+      border-radius: 11px;
+      padding: 9px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    .swap-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border-glass);
+      background: var(--surface-inner);
+      color: var(--text-heading);
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* Standard Mode */
+    .box-card {
+      background: var(--surface-inner);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .box-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 92px;
+      background: transparent;
+      border: none;
+      color: var(--text-heading);
+      font-size: 14.5px;
+      resize: vertical;
+      outline: none;
+      line-height: 1.5;
+    }
+
+    .output-area {
+      min-height: 85px;
+      background: var(--surface-output);
+      border-radius: 10px;
+      padding: 10px;
+      color: var(--text-heading);
+      font-size: 14.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    .action-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      background: var(--surface-card);
+      border: 1px solid var(--border-glass);
+      color: var(--text-body);
+      padding: 6px 10px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .primary-btn {
+      background: var(--accent-primary);
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mic-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: none;
+      background: var(--accent-emerald);
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .mic-circle.recording {
+      background: var(--accent-danger);
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    /* 2-Way Conversation View */
+    .convo-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .chat-box {
+      background: var(--surface-output);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 12px;
+      height: 250px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .bubble {
+      max-width: 85%;
+      padding: 9px 12px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .bubble.p1 {
+      align-self: flex-start;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--text-heading);
+    }
+
+    .bubble.p2 {
+      align-self: flex-end;
+      background: rgba(59, 130, 246, 0.18);
+      border: 1px solid rgba(59, 130, 246, 0.4);
+      color: var(--text-heading);
+    }
+
+    .bubble-meta {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .bubble-trans {
+      font-weight: 600;
+      margin-top: 4px;
+      padding-top: 4px;
+      border-top: 1px dashed var(--border-glass);
+    }
+
+    .dual-mics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .dual-mic-btn {
+      padding: 11px 10px;
+      border-radius: 12px;
+      border: none;
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .p1-btn { background: #059669; }
+    .p2-btn { background: #2563eb; }
+
+    /* Camera OCR View */
+    .ocr-dropzone {
+      border: 1.5px dashed var(--border-hover);
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+      background: var(--surface-inner);
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+
+    .ocr-preview {
+      max-width: 100%;
+      max-height: 140px;
+      border-radius: 10px;
+      margin-top: 8px;
+      display: none;
+    }
+
+    /* === ZOOM-STYLE LIVE TRANSLATION MEET MODE === */
+    .meet-lobby {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .meet-input {
+      flex: 1;
+      min-width: 120px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-glass);
+      background: var(--surface-inner);
+      color: var(--text-heading);
+      font-size: 13px;
+      text-transform: uppercase;
+      outline: none;
+    }
+
+    .meet-btn {
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .meet-btn-create { background: #2563eb; color: #fff; }
+    .meet-btn-join { background: #10b981; color: #fff; }
+    .meet-btn-end { background: #ef4444; color: #fff; }
+
+    .meet-trans-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface-inner);
+      border: 1px solid var(--border-glass);
+      padding: 8px 12px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+
+    .video-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .video-card {
+      position: relative;
+      background: #090b10;
+      border-radius: 12px;
+      overflow: hidden;
+      aspect-ratio: 4 / 3;
+      border: 1px solid var(--border-glass);
+    }
+
+    .video-card video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .video-label {
+      position: absolute;
+      bottom: 6px;
+      left: 8px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .meet-av-bar {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .av-toggle {
+      background: var(--surface-inner);
+      color: var(--text-heading);
+      border: 1px solid var(--border-glass);
+      padding: 8px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .av-toggle.off {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: #ef4444;
+      color: #fca5a5;
+    }
+
+    .meet-transcript-box {
+      background: var(--surface-output);
+      border: 1px solid var(--border-glass);
+      border-radius: 12px;
+      padding: 10px;
+      height: 155px;
+      overflow-y: auto;
+      font-size: 12px;
+    }
+
+    .meet-caption-item {
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--border-glass);
+      line-height: 1.4;
+    }
+
+    .meet-caption-item:last-child { border-bottom: none; }
+    .meet-caption-orig { color: var(--text-muted); font-size: 11px; }
+    .meet-caption-trans { color: var(--text-heading); font-weight: 600; }
+
+    /* Recent History */
+    .history-section {
+      border-top: 1px solid var(--border-glass);
+      padding-top: 10px;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .history-list {
+      max-height: 110px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .history-item {
+      background: var(--surface-inner);
+      border: 1px solid var(--border-glass);
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+  </style>
 </head>
 <body>
-
-<div class="app-container">
+  <div class="app-container">
+    <!-- Header -->
     <div class="header">
-        <div class="brand">
-            <div class="brand-badge">🎙️</div>
-            <div>
-                <h1>Vaani</h1>
-                <p>Voice & AI Translation Hub</p>
-            </div>
+      <div class="brand">
+        <div class="brand-badge">V</div>
+        <div>
+          <h1>Vaani</h1>
+          <p>Voice, Meet &amp; AI Translation Hub</p>
         </div>
-        <div class="header-actions">
-            <button class="theme-toggle-btn" id="themeToggleBtn" title="Switch Theme">☀️</button>
-            <div class="status-chip">
-                <span class="status-dot"></span>
-                Online
-            </div>
+      </div>
+      <div class="header-actions">
+        <button class="theme-toggle-btn" id="themeToggleBtn" title="Switch Theme">☀️</button>
+        <div class="status-chip" id="networkChip">
+          <span class="status-dot"></span>
+          <span id="networkText">Online</span>
         </div>
+      </div>
     </div>
 
-    <!-- Compact Google Sign-In Strip (Matches Vaani Card Theme) -->
-    <div class="auth-strip" id="authStrip">
-        <span class="auth-hint" id="authHint">Save profile & sync account</span>
-        <button class="google-signin-btn" id="googleLoginBtn">
-            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" width="14" height="14">
-            Sign in with Google
-        </button>
-
-        <div class="user-chip" id="userChip">
-            <div class="user-chip-left">
-                <img class="user-avatar" id="userAvatar" src="" alt="User">
-                <div class="user-meta">
-                    <span class="user-meta-name" id="userMetaName"></span>
-                    <span class="user-meta-email" id="userMetaEmail"></span>
-                </div>
-            </div>
-            <button class="logout-mini-btn" id="googleLogoutBtn">Logout</button>
+    <!-- Google Auth Strip -->
+    <div class="auth-strip">
+      <button class="google-signin-btn" id="googleSignInBtn">
+        <span>🔐</span> Sign in with Google
+      </button>
+      <div class="user-pill" id="userPill">
+        <div class="user-info">
+          <img id="userAvatar" class="user-avatar" src="" alt="User">
+          <div class="user-meta">
+            <span class="user-name" id="userName">User</span>
+            <span class="user-email" id="userEmail">email@example.com</span>
+          </div>
         </div>
+        <button class="signout-btn" id="signOutBtn">Sign Out</button>
+      </div>
     </div>
 
-    <!-- 3-Mode Selector -->
+    <!-- 4-Mode Selector -->
     <div class="mode-row">
-        <button class="mode-btn" id="modeTranslate">
-            <span>🌐</span> Standard
-        </button>
-        <button class="mode-btn active" id="modeConversation">
-            <span>🗣️</span> 2-Way
-        </button>
-        <button class="mode-btn" id="modeCamera">
-            <span>📷</span> Camera
-        </button>
+      <button class="mode-btn" id="modeTranslate"><span>🌐</span> Standard</button>
+      <button class="mode-btn active" id="modeConversation"><span>🗣️</span> 2-Way</button>
+      <button class="mode-btn" id="modeCamera"><span>📷</span> Camera</button>
+      <button class="mode-btn" id="modeMeet"><span>🎥</span> Meet</button>
     </div>
 
     <!-- Language Selector Bar -->
     <div class="lang-bar">
-        <select id="sourceLang" class="lang-select">
-            <option value="en" selected>🇬🇧 English</option>
-            <option value="hi">🇮🇳 Hindi</option>
-            <option value="es">🇪🇸 Spanish</option>
-            <option value="fr">🇫🇷 French</option>
-            <option value="de">🇩🇪 German</option>
-            <option value="ja">🇯🇵 Japanese</option>
-            <option value="bn">🇮🇳 Bengali</option>
-            <option value="gu">🇮🇳 Gujarati</option>
-            <option value="mr">🇮🇳 Marathi</option>
-            <option value="ta">🇮🇳 Tamil</option>
-            <option value="te">🇮🇳 Telugu</option>
-            <option value="ur">🇮🇳 Urdu</option>
-        </select>
-
-        <button class="swap-btn" id="swapBtn" title="Swap Languages">⇄</button>
-
-        <select id="targetLang" class="lang-select">
-            <option value="hi" selected>🇮🇳 Hindi</option>
-            <option value="en">🇬🇧 English</option>
-            <option value="es">🇪🇸 Spanish</option>
-            <option value="fr">🇫🇷 French</option>
-            <option value="de">🇩🇪 German</option>
-            <option value="ja">🇯🇵 Japanese</option>
-            <option value="bn">🇮🇳 Bengali</option>
-            <option value="gu">🇮🇳 Gujarati</option>
-            <option value="mr">🇮🇳 Marathi</option>
-            <option value="ta">🇮🇳 Tamil</option>
-            <option value="te">🇮🇳 Telugu</option>
-            <option value="ur">🇮🇳 Urdu</option>
-        </select>
+      <select id="sourceLang" class="lang-select">
+        <option value="en" data-locale="en-US" data-ocr="eng" selected>🇬🇧 English</option>
+        <option value="hi" data-locale="hi-IN" data-ocr="hin">🇮🇳 Hindi</option>
+        <option value="bn" data-locale="bn-IN" data-ocr="ben">🇮🇳 Bengali</option>
+        <option value="gu" data-locale="gu-IN" data-ocr="guj">🇮🇳 Gujarati</option>
+        <option value="mr" data-locale="mr-IN" data-ocr="mar">🇮🇳 Marathi</option>
+        <option value="ta" data-locale="ta-IN" data-ocr="tam">🇮🇳 Tamil</option>
+        <option value="te" data-locale="te-IN" data-ocr="tel">🇮🇳 Telugu</option>
+        <option value="ur" data-locale="ur-PK" data-ocr="urd">🇵🇰 Urdu</option>
+        <option value="es" data-locale="es-ES" data-ocr="spa">🇪🇸 Spanish</option>
+        <option value="fr" data-locale="fr-FR" data-ocr="fra">🇫🇷 French</option>
+        <option value="de" data-locale="de-DE" data-ocr="deu">🇩🇪 German</option>
+        <option value="ja" data-locale="ja-JP" data-ocr="jpn">🇯🇵 Japanese</option>
+      </select>
+      <button class="swap-btn" id="swapBtn" title="Swap Languages">⇄</button>
+      <select id="targetLang" class="lang-select">
+        <option value="en" data-locale="en-US" data-ocr="eng">🇬🇧 English</option>
+        <option value="hi" data-locale="hi-IN" data-ocr="hin" selected>🇮🇳 Hindi</option>
+        <option value="bn" data-locale="bn-IN" data-ocr="ben">🇮🇳 Bengali</option>
+        <option value="gu" data-locale="gu-IN" data-ocr="guj">🇮🇳 Gujarati</option>
+        <option value="mr" data-locale="mr-IN" data-ocr="mar">🇮🇳 Marathi</option>
+        <option value="ta" data-locale="ta-IN" data-ocr="tam">🇮🇳 Tamil</option>
+        <option value="te" data-locale="te-IN" data-ocr="tel">🇮🇳 Telugu</option>
+        <option value="ur" data-locale="ur-PK" data-ocr="urd">🇵🇰 Urdu</option>
+        <option value="es" data-locale="es-ES" data-ocr="spa">🇪🇸 Spanish</option>
+        <option value="fr" data-locale="fr-FR" data-ocr="fra">🇫🇷 French</option>
+        <option value="de" data-locale="de-DE" data-ocr="deu">🇩🇪 German</option>
+        <option value="ja" data-locale="ja-JP" data-ocr="jpn">🇯🇵 Japanese</option>
+      </select>
     </div>
 
-    <!-- VIEW 1: STANDARD TRANSLATION -->
-    <div id="standardView" style="display: none; flex-direction: column; gap: 14px;">
-        <div class="card-box">
-            <div class="card-header">
-                <span>INPUT TEXT</span>
-                <span id="charCount">0 chars</span>
-            </div>
-            <textarea id="inputText" placeholder="Enter text or click mic to dictate..."></textarea>
-            <div class="card-actions">
-                <button class="glass-btn" id="clearBtn">🗑️ Clear</button>
-                <button class="glass-btn" id="listenSourceBtn">🔊 Suno</button>
-            </div>
+    <!-- 1. Standard Translation View -->
+    <div id="standardView" style="display: none;">
+      <div class="box-card">
+        <div class="box-top">
+          <span id="charCount">0 chars</span>
+          <div>
+            <button class="mini-btn" id="listenSourceBtn">🔊 Suno</button>
+            <button class="mini-btn" id="clearBtn">🗑️ Clear</button>
+          </div>
         </div>
-
-        <button class="btn-translate" id="translateBtn">
-            <span>Translate</span>
-            <span>→</span>
-        </button>
-
-        <div class="card-box output-box">
-            <div class="card-header">
-                <span>TRANSLATION RESULT</span>
-                <button class="glass-btn" id="copyBtn" style="padding: 2px 8px;">📋 Copy</button>
-            </div>
-            <div id="outputText" class="output-text output-placeholder">
-                Translation will appear here...
-            </div>
-            <div class="card-actions">
-                <button class="glass-btn" id="speakResultBtn">🔊 Bol kar sunao</button>
-            </div>
+        <textarea id="inputText" placeholder="Type or speak to translate..."></textarea>
+        <div class="action-row">
+          <button class="mic-circle" id="micBtn" title="Speak">🎙️</button>
+          <span id="micStatus" style="font-size:11.5px; color:var(--text-muted);">Tap mic to speak</span>
+          <button class="primary-btn" id="translateBtn">Translate</button>
         </div>
-
-        <div class="mic-hub">
-            <button class="mic-btn" id="micBtn" title="Click to Speak">🎙️</button>
-            <span style="font-size: 11px; color: var(--text-dim);" id="micStatus">Tap microphone to speak</span>
+        <div class="output-area" id="outputText">Translation will appear here...</div>
+        <div class="action-row">
+          <button class="mini-btn" id="copyBtn">📋 Copy</button>
+          <button class="mini-btn" id="speakResultBtn">🔊 Bol kar sunao</button>
         </div>
+      </div>
     </div>
 
-    <!-- VIEW 2: 2-WAY LIVE CONVERSATION -->
-    <div id="conversationView">
-        <div class="convo-toolbar">
-            <span style="font-size: 11px; font-weight: 600; color: var(--text-dim);">2-WAY LIVE CONVERSATION</span>
-            <div style="display: flex; gap: 6px;">
-                <button class="glass-btn" id="exportChatTxtBtn" title="Save conversation as TXT" style="padding: 3px 8px; font-size: 11px;">💾 TXT</button>
-                <button class="glass-btn" id="exportChatPdfBtn" title="Export conversation as PDF" style="padding: 3px 8px; font-size: 11px;">📄 PDF</button>
-                <button class="glass-btn" id="clearChatBtn" style="padding: 3px 8px; font-size: 11px;">🗑️ Clear</button>
-            </div>
+    <!-- 2. 2-Way Live Conversation View (Default Active) -->
+    <div id="conversationView" style="display: block;">
+      <div class="convo-toolbar">
+        <span style="font-size:12px; color:var(--text-muted);">Live Face-to-Face Dialogue</span>
+        <div style="display:flex; gap:6px;">
+          <button class="mini-btn" id="exportConvoTxtBtn">💾 TXT</button>
+          <button class="mini-btn" id="exportConvoPdfBtn">📄 PDF</button>
+          <button class="mini-btn" id="clearConvoBtn">🗑️</button>
         </div>
-
-        <div class="convo-chat-box" id="convoChatBox">
-            <div id="convoEmptyState" style="font-size: 12px; color: var(--text-dim); text-align: center; margin: auto;">
-                Tap Person 1 or Person 2. Instant translation & auto voice play!
-            </div>
+      </div>
+      <div class="chat-box" id="convoChatBox">
+        <div style="color:var(--text-muted); font-size:12px; text-align:center; margin-top:80px;">
+          Tap Person 1 or Person 2 mic below to start speaking...
         </div>
-
-        <div class="convo-mic-row">
-            <div class="person-card">
-                <span class="person-title">Person 1</span>
-                <span class="person-lang" id="p1LangLabel">English</span>
-                <button class="convo-mic-btn btn-person1" id="micPerson1">🎙️</button>
-                <span style="font-size: 10px; color: var(--text-dim);" id="p1Status">Tap to speak</span>
-            </div>
-
-            <div class="person-card">
-                <span class="person-title">Person 2</span>
-                <span class="person-lang" id="p2LangLabel">Hindi</span>
-                <button class="convo-mic-btn btn-person2" id="micPerson2">🎙️</button>
-                <span style="font-size: 10px; color: var(--text-dim);" id="p2Status">Tap to speak</span>
-            </div>
-        </div>
+      </div>
+      <div class="dual-mics">
+        <button class="dual-mic-btn p1-btn" id="micPerson1">🎙️ Person 1 (<span id="p1LangLabel">EN</span>)</button>
+        <button class="dual-mic-btn p2-btn" id="micPerson2">🎙️ Person 2 (<span id="p2LangLabel">HI</span>)</button>
+      </div>
     </div>
 
-    <!-- VIEW 3: CAMERA & IMAGE OCR TRANSLATION -->
-    <div id="cameraView">
-        <input type="file" id="imageInput" accept="image/*" style="display: none;">
-        
-        <div class="ocr-drop-box" id="ocrDropBox">
-            <div class="ocr-icon">📸</div>
-            <div style="font-size: 13px; font-weight: 600; color: var(--text-heading);">Take Photo or Upload Image</div>
-            <div style="font-size: 11px; color: var(--text-muted);">Instant AI scan & translation</div>
-            <img id="ocrPreview" class="ocr-preview-img" alt="Selected Document">
+    <!-- 3. Camera & Document OCR View -->
+    <div id="cameraView" style="display: none;">
+      <div class="ocr-dropzone" id="ocrDropzone">
+        <div>📸 <strong>Take Photo or Upload Image</strong></div>
+        <div style="font-size:11.5px; color:var(--text-muted); margin-top:4px;">Supports printed text in 12 languages</div>
+        <input type="file" id="ocrFileInput" accept="image/*" capture="environment" style="display:none;">
+        <img id="ocrPreview" class="ocr-preview" alt="Preview">
+      </div>
+      <div id="ocrStatus" style="font-size:12px; color:#60a5fa; margin-bottom:8px;"></div>
+      <div class="box-card">
+        <div class="box-top"><span>Extracted Text</span></div>
+        <div class="output-area" id="ocrOriginalText" style="min-height:60px;">---</div>
+        <div class="box-top"><span>Translated Result</span></div>
+        <div class="output-area" id="ocrTranslatedText" style="min-height:60px;">---</div>
+        <div class="action-row">
+          <button class="mini-btn" id="ocrSpeakBtn">🔊 Sunao</button>
+          <button class="mini-btn" id="ocrTxtBtn">💾 TXT</button>
+          <button class="mini-btn" id="ocrPdfBtn">📄 PDF</button>
         </div>
-
-        <div id="ocrStatus" class="ocr-status">⏳ Processing image...</div>
-
-        <div class="card-box">
-            <div class="card-header">
-                <span>SCANNED ORIGINAL TEXT</span>
-            </div>
-            <div id="scannedText" class="output-text output-placeholder" style="min-height: 45px; font-size: 13px;">
-                Text extracted from image will show here...
-            </div>
-        </div>
-
-        <div class="card-box output-box">
-            <div class="card-header">
-                <span>TRANSLATED RESULT</span>
-                <button class="glass-btn" id="ocrCopyBtn" style="padding: 2px 8px;">📋 Copy</button>
-            </div>
-            <div id="ocrTranslatedText" class="output-text output-placeholder" style="min-height: 50px;">
-                Image translation will appear here...
-            </div>
-            <div class="card-actions">
-                <button class="glass-btn" id="ocrSpeakBtn">🔊 Bol kar sunao</button>
-                <button class="glass-btn" id="exportOcrTxtBtn">💾 Save TXT</button>
-                <button class="glass-btn" id="exportOcrPdfBtn">📄 Save PDF</button>
-            </div>
-        </div>
+      </div>
     </div>
 
-    <!-- TRANSLATION HISTORY -->
+    <!-- 4. Zoom-Style Live Translation Meet View -->
+    <div id="meetView" style="display: none;">
+      <div class="meet-lobby" id="meetLobby">
+        <button class="meet-btn meet-btn-create" id="createRoomBtn">➕ Create Meet</button>
+        <input type="text" id="roomCodeInput" class="meet-input" placeholder="Enter Room ID">
+        <button class="meet-btn meet-btn-join" id="joinRoomBtn">🔗 Join</button>
+      </div>
+
+      <div id="activeMeetArea" style="display: none;">
+        <div class="meet-trans-bar">
+          <div>
+            <strong>Room: <span id="displayRoomId" style="color:#60a5fa;">---</span></strong>
+            <button id="copyRoomBtn" style="margin-left:5px; cursor:pointer; background:none; border:none; color:#93c5fd; font-size:11.5px;">📋 Copy</button>
+          </div>
+          <label style="display:flex; align-items:center; gap:5px; cursor:pointer; font-weight:600;">
+            <input type="checkbox" id="liveMeetTransToggle" checked>
+            <span>🌐 Live Translate</span>
+          </label>
+        </div>
+
+        <div class="video-grid">
+          <div class="video-card">
+            <video id="localVideo" autoplay muted playsinline></video>
+            <div class="video-label">You (<span id="myMeetLangLabel">EN</span>)</div>
+          </div>
+          <div class="video-card">
+            <video id="remoteVideo" autoplay playsinline></video>
+            <div class="video-label">Partner</div>
+          </div>
+        </div>
+
+        <div class="meet-av-bar">
+          <button class="av-toggle" id="toggleMicBtn">🎙️ Mic On</button>
+          <button class="av-toggle" id="toggleCamBtn">📷 Cam On</button>
+          <button class="meet-btn meet-btn-end" id="leaveRoomBtn">📞 Leave</button>
+        </div>
+
+        <div class="meet-transcript-box" id="meetTranscriptBox">
+          <div style="color:var(--text-muted); text-align:center;">
+            Live translated captions will appear here as you speak...
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent History -->
     <div class="history-section">
-        <div class="history-header">
-            <span>📜 TRANSLATION HISTORY</span>
-            <button class="history-btn" id="clearHistoryBtn">Clear History</button>
-        </div>
-        <div class="history-list" id="historyList">
-            <div style="font-size: 11px; color: var(--text-dim); text-align: center; padding: 10px 0;">No translation history yet.</div>
-        </div>
+      <div class="history-header">
+        <span>Recent Translations</span>
+        <button class="mini-btn" id="clearHistoryBtn" style="padding:3px 7px; font-size:11px;">Clear</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
     </div>
-</div>
+  </div>
 
-<!-- Firebase Google Authentication + Cloud Firestore -->
-<script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import {
-        getAuth,
-        GoogleAuthProvider,
-        signInWithPopup,
-        signOut,
-        onAuthStateChanged
-    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-    import {
-        getFirestore,
-        doc,
-        setDoc,
-        serverTimestamp
-    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+  <!-- Core Application JavaScript -->
+  <script>
+    // 1. Theme Engine
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const rootElem = document.documentElement;
+    function applyTheme(theme) {
+      rootElem.setAttribute('data-theme', theme);
+      themeToggleBtn.innerText = theme === 'dark' ? '☀️' : '🌙';
+      localStorage.setItem('vaani_theme', theme);
+    }
+    applyTheme(localStorage.getItem('vaani_theme') || 'dark');
+    themeToggleBtn.addEventListener('click', () => {
+      applyTheme(rootElem.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+
+    // 2. Network Status Monitor
+    const networkChip = document.getElementById('networkChip');
+    const networkText = document.getElementById('networkText');
+    function updateNetworkUI() {
+      if (navigator.onLine) {
+        networkChip.classList.remove('offline');
+        networkText.innerText = 'Online';
+      } else {
+        networkChip.classList.add('offline');
+        networkText.innerText = 'Offline';
+      }
+    }
+    window.addEventListener('online', updateNetworkUI);
+    window.addEventListener('offline', updateNetworkUI);
+    updateNetworkUI();
+
+    // 3. Mode Switching (Standard, 2-Way, Camera, Meet)
+    const modeTranslate = document.getElementById('modeTranslate');
+    const modeConversation = document.getElementById('modeConversation');
+    const modeCamera = document.getElementById('modeCamera');
+    const modeMeet = document.getElementById('modeMeet');
+
+    const standardView = document.getElementById('standardView');
+    const conversationView = document.getElementById('conversationView');
+    const cameraView = document.getElementById('cameraView');
+    const meetView = document.getElementById('meetView');
+
+    function switchMode(activeBtn, activeView) {
+      [modeTranslate, modeConversation, modeCamera, modeMeet].forEach(b => b.classList.remove('active'));
+      [standardView, conversationView, cameraView, meetView].forEach(v => (v.style.display = 'none'));
+      activeBtn.classList.add('active');
+      activeView.style.display = 'block';
+    }
+
+    modeTranslate.addEventListener('click', () => switchMode(modeTranslate, standardView));
+    modeConversation.addEventListener('click', () => switchMode(modeConversation, conversationView));
+    modeCamera.addEventListener('click', () => switchMode(modeCamera, cameraView));
+    modeMeet.addEventListener('click', () => switchMode(modeMeet, meetView));
+
+    // 4. Language Selectors & Swap
+    const sourceLang = document.getElementById('sourceLang');
+    const targetLang = document.getElementById('targetLang');
+    const swapBtn = document.getElementById('swapBtn');
+    const p1LangLabel = document.getElementById('p1LangLabel');
+    const p2LangLabel = document.getElementById('p2LangLabel');
+    const myMeetLangLabel = document.getElementById('myMeetLangLabel');
+
+    function syncLangLabels() {
+      p1LangLabel.innerText = sourceLang.value.toUpperCase();
+      p2LangLabel.innerText = targetLang.value.toUpperCase();
+      if (myMeetLangLabel) myMeetLangLabel.innerText = sourceLang.value.toUpperCase();
+    }
+    sourceLang.addEventListener('change', syncLangLabels);
+    targetLang.addEventListener('change', syncLangLabels);
+    swapBtn.addEventListener('click', () => {
+      const temp = sourceLang.value;
+      sourceLang.value = targetLang.value;
+      targetLang.value = temp;
+      syncLangLabels();
+    });
+    syncLangLabels();
+
+    // 5. Translation & TTS Engine
+    async function translateTextAPI(text, src, tgt) {
+      if (!text.trim()) return '';
+      if (src === tgt) return text;
+      const res = await fetch('/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, source: src, target: tgt })
+      });
+      const data = await res.json();
+      return data.translation || '';
+    }
+
+    function speakText(text, langCode) {
+      return new Promise((resolve) => {
+        if (!text) return resolve();
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = langCode;
+          utter.volume = 1.0;
+          utter.onend = resolve;
+          utter.onerror = resolve;
+          window.speechSynthesis.speak(utter);
+        } else {
+          resolve();
+        }
+      });
+    }
+
+    // 6. Standard Mode Logic
+    const inputText = document.getElementById('inputText');
+    const outputText = document.getElementById('outputText');
+    const charCount = document.getElementById('charCount');
+    const translateBtn = document.getElementById('translateBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const copyBtn = document.getElementById('copyBtn');
+    const micBtn = document.getElementById('micBtn');
+    const micStatus = document.getElementById('micStatus');
+    const listenSourceBtn = document.getElementById('listenSourceBtn');
+    const speakResultBtn = document.getElementById('speakResultBtn');
+
+    inputText.addEventListener('input', () => {
+      charCount.innerText = `${inputText.value.length} chars`;
+    });
+
+    clearBtn.addEventListener('click', () => {
+      inputText.value = '';
+      outputText.innerText = 'Translation will appear here...';
+      charCount.innerText = '0 chars';
+    });
+
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(outputText.innerText);
+      copyBtn.innerText = '✅ Copied';
+      setTimeout(() => (copyBtn.innerText = '📋 Copy'), 1500);
+    });
+
+    listenSourceBtn.addEventListener('click', () => speakText(inputText.value, sourceLang.value));
+    speakResultBtn.addEventListener('click', () => speakText(outputText.innerText, targetLang.value));
+
+    async function runStandardTranslation() {
+      const txt = inputText.value.trim();
+      if (!txt) return;
+      outputText.innerText = 'Translating...';
+      const translated = await translateTextAPI(txt, sourceLang.value, targetLang.value);
+      outputText.innerText = translated || 'Error translating text.';
+      if (translated) saveHistory(txt, translated, sourceLang.value, targetLang.value);
+    }
+    translateBtn.addEventListener('click', runStandardTranslation);
+
+    micBtn.addEventListener('click', () => {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) return alert('Speech Recognition not supported in this browser.');
+      const rec = new SpeechRec();
+      rec.lang = sourceLang.options[sourceLang.selectedIndex].getAttribute('data-locale');
+      micBtn.classList.add('recording');
+      micStatus.innerText = 'Listening...';
+      rec.onresult = (e) => {
+        inputText.value = e.results[0][0].transcript;
+        charCount.innerText = `${inputText.value.length} chars`;
+        runStandardTranslation();
+      };
+      rec.onend = () => {
+        micBtn.classList.remove('recording');
+        micStatus.innerText = 'Tap mic to speak';
+      };
+      rec.start();
+    });
+
+    // 7. 2-Way Conversation Mode
+    const convoChatBox = document.getElementById('convoChatBox');
+    const micPerson1 = document.getElementById('micPerson1');
+    const micPerson2 = document.getElementById('micPerson2');
+    const clearConvoBtn = document.getElementById('clearConvoBtn');
+    const exportConvoTxtBtn = document.getElementById('exportConvoTxtBtn');
+    const exportConvoPdfBtn = document.getElementById('exportConvoPdfBtn');
+    let conversationRecords = [];
+
+    function handle2WayTurn(personNum) {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) return alert('Speech Recognition not supported.');
+      const isP1 = personNum === 1;
+      const srcSelect = isP1 ? sourceLang : targetLang;
+      const tgtSelect = isP1 ? targetLang : sourceLang;
+      const btn = isP1 ? micPerson1 : micPerson2;
+
+      const rec = new SpeechRec();
+      rec.lang = srcSelect.options[srcSelect.selectedIndex].getAttribute('data-locale');
+      btn.style.opacity = '0.7';
+
+      rec.onresult = async (e) => {
+        const spoken = e.results[0][0].transcript;
+        const translated = await translateTextAPI(spoken, srcSelect.value, tgtSelect.value);
+        if (conversationRecords.length === 0) convoChatBox.innerHTML = '';
+
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        conversationRecords.push({ speaker: `Person ${personNum}`, original: spoken, translated, time });
+
+        const bubble = document.createElement('div');
+        bubble.className = `bubble ${isP1 ? 'p1' : 'p2'}`;
+        bubble.innerHTML = `<div class="bubble-meta">Person ${personNum} • ${time}</div>
+                            <div>${spoken}</div>
+                            <div class="bubble-trans">${translated}</div>`;
+        convoChatBox.appendChild(bubble);
+        convoChatBox.scrollTop = convoChatBox.scrollHeight;
+        speakText(translated, tgtSelect.value);
+      };
+
+      rec.onend = () => (btn.style.opacity = '1');
+      rec.start();
+    }
+
+    micPerson1.addEventListener('click', () => handle2WayTurn(1));
+    micPerson2.addEventListener('click', () => handle2WayTurn(2));
+
+    clearConvoBtn.addEventListener('click', () => {
+      conversationRecords = [];
+      convoChatBox.innerHTML = '<div style="color:var(--text-muted); font-size:12px; text-align:center; margin-top:80px;">Tap Person 1 or Person 2 mic below to start speaking...</div>';
+    });
+
+    exportConvoTxtBtn.addEventListener('click', () => {
+      if (!conversationRecords.length) return alert('No conversation to export.');
+      const content = conversationRecords.map(r => `[${r.time}] ${r.speaker}: ${r.original}\n-> ${r.translated}\n`).join('\n');
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Vaani_Conversation.txt';
+      a.click();
+    });
+
+    exportConvoPdfBtn.addEventListener('click', () => {
+      if (!conversationRecords.length) return alert('No conversation to export.');
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.setFontSize(14);
+      doc.text('Vaani — 2-Way Conversation Transcript', 14, 18);
+      doc.setFontSize(10);
+      let y = 28;
+      conversationRecords.forEach(r => {
+        const lines = doc.splitTextToSize(`[${r.time}] ${r.speaker}: ${r.original} => ${r.translated}`, 180);
+        if (y + lines.length * 6 > 280) { doc.addPage(); y = 20; }
+        doc.text(lines, 14, y);
+        y += lines.length * 6 + 4;
+      });
+      doc.save('Vaani_Conversation.pdf');
+    });
+
+    // 8. Camera & Document OCR Mode
+    const ocrDropzone = document.getElementById('ocrDropzone');
+    const ocrFileInput = document.getElementById('ocrFileInput');
+    const ocrPreview = document.getElementById('ocrPreview');
+    const ocrStatus = document.getElementById('ocrStatus');
+    const ocrOriginalText = document.getElementById('ocrOriginalText');
+    const ocrTranslatedText = document.getElementById('ocrTranslatedText');
+    const ocrSpeakBtn = document.getElementById('ocrSpeakBtn');
+    const ocrTxtBtn = document.getElementById('ocrTxtBtn');
+    const ocrPdfBtn = document.getElementById('ocrPdfBtn');
+
+    ocrDropzone.addEventListener('click', () => ocrFileInput.click());
+    ocrFileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      ocrPreview.src = URL.createObjectURL(file);
+      ocrPreview.style.display = 'inline-block';
+      ocrStatus.innerText = 'Scanning image text via Tesseract OCR...';
+
+      const ocrLangCode = sourceLang.options[sourceLang.selectedIndex].getAttribute('data-ocr') || 'eng';
+      const worker = await Tesseract.createWorker(ocrLangCode);
+      const { data: { text } } = await worker.recognize(file);
+      await worker.terminate();
+
+      const cleaned = text.trim();
+      ocrOriginalText.innerText = cleaned || 'No text detected.';
+      if (cleaned) {
+        ocrStatus.innerText = 'Translating extracted text...';
+        const trans = await translateTextAPI(cleaned, sourceLang.value, targetLang.value);
+        ocrTranslatedText.innerText = trans;
+      }
+      ocrStatus.innerText = 'OCR Complete!';
+    });
+
+    ocrSpeakBtn.addEventListener('click', () => speakText(ocrTranslatedText.innerText, targetLang.value));
+    ocrTxtBtn.addEventListener('click', () => {
+      const blob = new Blob([`Original:\n${ocrOriginalText.innerText}\n\nTranslated:\n${ocrTranslatedText.innerText}`], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Vaani_OCR_Report.txt';
+      a.click();
+    });
+    ocrPdfBtn.addEventListener('click', () => {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.text('Vaani — Camera OCR Translation Report', 14, 18);
+      const lines = doc.splitTextToSize(`Original:\n${ocrOriginalText.innerText}\n\nTranslated:\n${ocrTranslatedText.innerText}`, 180);
+      doc.setFontSize(10);
+      doc.text(lines, 14, 28);
+      doc.save('Vaani_OCR_Report.pdf');
+    });
+
+    // 9. LocalStorage History
+    const historyList = document.getElementById('historyList');
+    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+    function saveHistory(srcTxt, tgtTxt, sLang, tLang) {
+      const items = JSON.parse(localStorage.getItem('vaani_history') || '[]');
+      items.unshift({ srcTxt, tgtTxt, sLang, tLang });
+      localStorage.setItem('vaani_history', JSON.stringify(items.slice(0, 20)));
+      renderHistory();
+    }
+    function renderHistory() {
+      const items = JSON.parse(localStorage.getItem('vaani_history') || '[]');
+      historyList.innerHTML = items.map(i => `
+        <div class="history-item">
+          <div><strong>${i.sLang.toUpperCase()}→${i.tLang.toUpperCase()}:</strong> ${i.srcTxt} → <em>${i.tgtTxt}</em></div>
+          <button class="mini-btn" onclick="speakText('${i.tgtTxt.replace(/'/g, "\\'")}', '${i.tLang}')">🔊</button>
+        </div>
+      `).join('');
+    }
+    clearHistoryBtn.addEventListener('click', () => {
+      localStorage.removeItem('vaani_history');
+      renderHistory();
+    });
+    renderHistory();
+
+    // 10. ZOOM-STYLE 2-WAY MULTILINGUAL MEET ENGINE
+    const createRoomBtn = document.getElementById('createRoomBtn');
+    const joinRoomBtn = document.getElementById('joinRoomBtn');
+    const leaveRoomBtn = document.getElementById('leaveRoomBtn');
+    const roomCodeInput = document.getElementById('roomCodeInput');
+    const meetLobby = document.getElementById('meetLobby');
+    const activeMeetArea = document.getElementById('activeMeetArea');
+    const displayRoomId = document.getElementById('displayRoomId');
+    const copyRoomBtn = document.getElementById('copyRoomBtn');
+    const liveMeetTransToggle = document.getElementById('liveMeetTransToggle');
+    const localVideo = document.getElementById('localVideo');
+    const remoteVideo = document.getElementById('remoteVideo');
+    const toggleMicBtn = document.getElementById('toggleMicBtn');
+    const toggleCamBtn = document.getElementById('toggleCamBtn');
+    const meetTranscriptBox = document.getElementById('meetTranscriptBox');
+
+    let peerConnection = null;
+    let localStream = null;
+    let currentRoomId = null;
+    let meetRecognition = null;
+    let isMicEnabled = true;
+    let isCamEnabled = true;
+    const mySessionSenderId = 'user_' + Math.random().toString(36).substring(2, 9);
+
+    const rtcConfig = {
+      iceServers: [{ urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }]
+    };
+
+    // Audio Ducking: Lower partner's raw voice when Live Translation is ON
+    function updatePartnerAudioDucking() {
+      if (!remoteVideo) return;
+      remoteVideo.volume = liveMeetTransToggle.checked ? 0.20 : 1.0;
+    }
+    liveMeetTransToggle.addEventListener('change', updatePartnerAudioDucking);
+
+    async function initMediaDevices() {
+      localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      localVideo.srcObject = localStream;
+      updatePartnerAudioDucking();
+    }
+
+    toggleMicBtn.addEventListener('click', () => {
+      if (!localStream) return;
+      isMicEnabled = !isMicEnabled;
+      localStream.getAudioTracks().forEach(t => (t.enabled = isMicEnabled));
+      toggleMicBtn.innerText = isMicEnabled ? '🎙️ Mic On' : '🔇 Mic Off';
+      toggleMicBtn.classList.toggle('off', !isMicEnabled);
+    });
+
+    toggleCamBtn.addEventListener('click', () => {
+      if (!localStream) return;
+      isCamEnabled = !isCamEnabled;
+      localStream.getVideoTracks().forEach(t => (t.enabled = isCamEnabled));
+      toggleCamBtn.innerText = isCamEnabled ? '📷 Cam On' : '🚫 Cam Off';
+      toggleCamBtn.classList.toggle('off', !isCamEnabled);
+    });
+
+    copyRoomBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(currentRoomId);
+      copyRoomBtn.innerText = '✅ Copied';
+      setTimeout(() => (copyRoomBtn.innerText = '📋 Copy'), 1500);
+    });
+
+    function startMeetSpeechTranslator(db, collection, addDoc, serverTimestamp) {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) return;
+
+      meetRecognition = new SpeechRec();
+      meetRecognition.continuous = true;
+      meetRecognition.interimResults = false;
+
+      meetRecognition.onresult = async (event) => {
+        if (!isMicEnabled || !liveMeetTransToggle.checked || !currentRoomId) return;
+        const transcript = event.results[event.results.length - 1][0].transcript.trim();
+        if (!transcript) return;
+
+        await addDoc(collection(db, 'meetings', currentRoomId, 'captions'), {
+          senderId: mySessionSenderId,
+          text: transcript,
+          spokenLang: sourceLang.value,
+          createdAt: serverTimestamp()
+        });
+      };
+
+      meetRecognition.onend = () => {
+        if (currentRoomId) {
+          try { meetRecognition.start(); } catch (e) {}
+        }
+      };
+
+      meetRecognition.lang = sourceLang.options[sourceLang.selectedIndex].getAttribute('data-locale') || sourceLang.value;
+      try { meetRecognition.start(); } catch (e) {}
+    }
+
+    function listenToPartnerCaptions(db, collection, query, orderBy, onSnapshot) {
+      const q = query(collection(db, 'meetings', currentRoomId, 'captions'), orderBy('createdAt', 'asc'));
+      meetTranscriptBox.innerHTML = '';
+
+      onSnapshot(q, async (snapshot) => {
+        for (const change of snapshot.docChanges()) {
+          if (change.type === 'added') {
+            const data = change.doc.data();
+            const isMe = data.senderId === mySessionSenderId;
+
+            if (isMe) {
+              appendMeetCaption('You', data.text, null);
+            } else {
+              if (!liveMeetTransToggle.checked) {
+                appendMeetCaption('Partner', data.text, null);
+                continue;
+              }
+              const myPreferredLang = sourceLang.value;
+              let finalTranslated = data.text;
+
+              if (data.spokenLang !== myPreferredLang) {
+                try {
+                  finalTranslated = await translateTextAPI(data.text, data.spokenLang || 'auto', myPreferredLang);
+                } catch (err) {
+                  console.error('Live translate error:', err);
+                }
+              }
+
+              appendMeetCaption('Partner', data.text, finalTranslated);
+
+              // Duck partner's voice down to 10% while speaking translated audio clearly
+              remoteVideo.volume = 0.10;
+              await speakText(finalTranslated, myPreferredLang);
+              updatePartnerAudioDucking();
+            }
+          }
+        }
+      });
+    }
+
+    function appendMeetCaption(speaker, original, translated) {
+      const div = document.createElement('div');
+      div.className = 'meet-caption-item';
+      if (translated && translated !== original) {
+        div.innerHTML = `<div class="meet-caption-orig">${speaker}: ${original}</div>
+                         <div class="meet-caption-trans">🔊 ${translated}</div>`;
+      } else {
+        div.innerHTML = `<div class="meet-caption-trans">${speaker}: ${original}</div>`;
+      }
+      meetTranscriptBox.appendChild(div);
+      meetTranscriptBox.scrollTop = meetTranscriptBox.scrollHeight;
+    }
+
+    createRoomBtn.addEventListener('click', async () => {
+      if (!window.vaaniAuth?.currentUser) {
+        alert('Please Sign in with Google at the top first to start a Meet.');
+        return;
+      }
+      await initMediaDevices();
+      const { doc, setDoc, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp } = window.vaaniFirestoreTools;
+      const db = window.vaaniDb;
+
+      currentRoomId = Math.random().toString(36).substring(2, 8).toUpperCase();
+      const roomRef = doc(db, 'meetings', currentRoomId);
+      peerConnection = new RTCPeerConnection(rtcConfig);
+
+      localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+      peerConnection.ontrack = (event) => {
+        remoteVideo.srcObject = event.streams[0];
+        updatePartnerAudioDucking();
+      };
+
+      const callerCandidates = collection(roomRef, 'callerCandidates');
+      peerConnection.onicecandidate = (e) => {
+        if (e.candidate) addDoc(callerCandidates, e.candidate.toJSON());
+      };
+
+      const offer = await peerConnection.createOffer();
+      await peerConnection.setLocalDescription(offer);
+      await setDoc(roomRef, { offer: { type: offer.type, sdp: offer.sdp } });
+
+      onSnapshot(roomRef, async (snap) => {
+        const data = snap.data();
+        if (!peerConnection.currentRemoteDescription && data?.answer) {
+          await peerConnection.setRemoteDescription(new RTCSessionDescription(data.answer));
+        }
+      });
+
+      onSnapshot(collection(roomRef, 'calleeCandidates'), (snap) => {
+        snap.docChanges().forEach(change => {
+          if (change.type === 'added') {
+            peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+          }
+        });
+      });
+
+      displayRoomId.innerText = currentRoomId;
+      meetLobby.style.display = 'none';
+      activeMeetArea.style.display = 'block';
+      startMeetSpeechTranslator(db, collection, addDoc, serverTimestamp);
+      listenToPartnerCaptions(db, collection, query, orderBy, onSnapshot);
+    });
+
+    joinRoomBtn.addEventListener('click', async () => {
+      if (!window.vaaniAuth?.currentUser) {
+        alert('Please Sign in with Google at the top first to join a Meet.');
+        return;
+      }
+      const code = roomCodeInput.value.trim().toUpperCase();
+      if (!code) return alert('Please enter a Room ID');
+
+      await initMediaDevices();
+      const { doc, getDoc, updateDoc, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp } = window.vaaniFirestoreTools;
+      const db = window.vaaniDb;
+
+      currentRoomId = code;
+      const roomRef = doc(db, 'meetings', currentRoomId);
+      const roomSnap = await getDoc(roomRef);
+      if (!roomSnap.exists()) return alert('Room not found!');
+
+      peerConnection = new RTCPeerConnection(rtcConfig);
+      localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+      peerConnection.ontrack = (event) => {
+        remoteVideo.srcObject = event.streams[0];
+        updatePartnerAudioDucking();
+      };
+
+      const calleeCandidates = collection(roomRef, 'calleeCandidates');
+      peerConnection.onicecandidate = (e) => {
+        if (e.candidate) addDoc(calleeCandidates, e.candidate.toJSON());
+      };
+
+      await peerConnection.setRemoteDescription(new RTCSessionDescription(roomSnap.data().offer));
+      const answer = await peerConnection.createAnswer();
+      await peerConnection.setLocalDescription(answer);
+      await updateDoc(roomRef, { answer: { type: answer.type, sdp: answer.sdp } });
+
+      onSnapshot(collection(roomRef, 'callerCandidates'), (snap) => {
+        snap.docChanges().forEach(change => {
+          if (change.type === 'added') {
+            peerConnection.addIceCandidate(new RTCIceCandidate(change.doc.data()));
+          }
+        });
+      });
+
+      displayRoomId.innerText = currentRoomId;
+      meetLobby.style.display = 'none';
+      activeMeetArea.style.display = 'block';
+      startMeetSpeechTranslator(db, collection, addDoc, serverTimestamp);
+      listenToPartnerCaptions(db, collection, query, orderBy, onSnapshot);
+    });
+
+    leaveRoomBtn.addEventListener('click', () => {
+      currentRoomId = null;
+      if (meetRecognition) { try { meetRecognition.stop(); } catch (e) {} }
+      if (peerConnection) { peerConnection.close(); peerConnection = null; }
+      if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+      localVideo.srcObject = null;
+      remoteVideo.srcObject = null;
+      activeMeetArea.style.display = 'none';
+      meetLobby.style.display = 'flex';
+    });
+
+    // PWA Service Worker Registration
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/static/service-worker.js').catch(() => {});
+    }
+  </script>
+
+  <!-- Firebase Authentication & Cloud Firestore Module -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
-        apiKey: "AIzaSyA4H2w-77OlrMY_Bb3GBne7V4UN-PgkcBw",
-        authDomain: "vaani-app-4115d.firebaseapp.com",
-        projectId: "vaani-app-4115d",
-        storageBucket: "vaani-app-4115d.firebasestorage.app",
-        messagingSenderId: "785545872511",
-        appId: "1:785545872511:web:95d99975e5139aea64eb4a",
-        measurementId: "G-3FE3YWH1RN"
+      apiKey: "AIzaSyA4H2w-77OlrMY_Bb3GBne7V4UN-PgkcBw",
+      authDomain: "vaani-app-4115d.firebaseapp.com",
+      projectId: "vaani-app-4115d",
+      storageBucket: "vaani-app-4115d.firebasestorage.app",
+      messagingSenderId: "785545872511",
+      appId: "1:785545872511:web:95d99975e5139aea64eb4a",
+      measurementId: "G-3FE3YWH1RN"
     };
 
     const app = initializeApp(firebaseConfig);
@@ -908,679 +1466,48 @@
     const db = getFirestore(app);
     const provider = new GoogleAuthProvider();
 
-    const googleLoginBtn = document.getElementById('googleLoginBtn');
-    const googleLogoutBtn = document.getElementById('googleLogoutBtn');
-    const authHint = document.getElementById('authHint');
-    const userChip = document.getElementById('userChip');
+    // Expose Firebase instances globally for Meet Mode
+    window.vaaniAuth = auth;
+    window.vaaniDb = db;
+    window.vaaniFirestoreTools = { doc, setDoc, getDoc, updateDoc, collection, addDoc, onSnapshot, query, orderBy, serverTimestamp };
+
+    const googleSignInBtn = document.getElementById('googleSignInBtn');
+    const userPill = document.getElementById('userPill');
     const userAvatar = document.getElementById('userAvatar');
-    const userMetaName = document.getElementById('userMetaName');
-    const userMetaEmail = document.getElementById('userMetaEmail');
+    const userName = document.getElementById('userName');
+    const userEmail = document.getElementById('userEmail');
+    const signOutBtn = document.getElementById('signOutBtn');
 
-    googleLoginBtn.addEventListener('click', async () => {
-        try {
-            const result = await signInWithPopup(auth, provider);
-            const user = result.user;
-
-            await setDoc(doc(db, "users", user.uid), {
-                uid: user.uid,
-                name: user.displayName || "Vaani User",
-                email: user.email,
-                photoURL: user.photoURL || "",
-                lastLogin: serverTimestamp()
-            }, { merge: true });
-        } catch (error) {
-            console.error("Google Sign-In Error:", error);
-            alert("Sign-in failed: " + error.message);
-        }
+    googleSignInBtn.addEventListener('click', async () => {
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        alert('Sign-in failed: ' + err.message);
+      }
     });
 
-    googleLogoutBtn.addEventListener('click', async () => {
-        try {
-            await signOut(auth);
-        } catch (error) {
-            console.error("Logout Error:", error);
-        }
+    signOutBtn.addEventListener('click', () => signOut(auth));
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        googleSignInBtn.style.display = 'none';
+        userPill.style.display = 'flex';
+        userAvatar.src = user.photoURL || 'https://cdn-icons-png.flaticon.com/512/149/149071.png';
+        userName.innerText = user.displayName || 'User';
+        userEmail.innerText = user.email || '';
+
+        await setDoc(doc(db, 'users', user.uid), {
+          uid: user.uid,
+          name: user.displayName,
+          email: user.email,
+          photoURL: user.photoURL,
+          lastLogin: serverTimestamp()
+        }, { merge: true });
+      } else {
+        googleSignInBtn.style.display = 'flex';
+        userPill.style.display = 'none';
+      }
     });
-
-    onAuthStateChanged(auth, (user) => {
-        if (user) {
-            authHint.style.display = 'none';
-            googleLoginBtn.style.display = 'none';
-            userChip.style.display = 'flex';
-            userAvatar.src = user.photoURL || 'https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg';
-            userMetaName.textContent = user.displayName || 'Vaani User';
-            userMetaEmail.textContent = user.email;
-        } else {
-            authHint.style.display = 'inline';
-            googleLoginBtn.style.display = 'inline-flex';
-            userChip.style.display = 'none';
-        }
-    });
-</script>
-
-<script>
-    // Theme Engine
-    const themeToggleBtn = document.getElementById('themeToggleBtn');
-    const rootElem = document.documentElement;
-
-    function applyTheme(theme) {
-        rootElem.setAttribute('data-theme', theme);
-        themeToggleBtn.innerText = theme === 'dark' ? '☀️' : '🌙';
-        localStorage.setItem('vaani_theme', theme);
-    }
-
-    const savedTheme = localStorage.getItem('vaani_theme') || 'dark';
-    applyTheme(savedTheme);
-
-    themeToggleBtn.addEventListener('click', () => {
-        const currentTheme = rootElem.getAttribute('data-theme');
-        applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
-    });
-
-    const sourceLang = document.getElementById('sourceLang');
-    const targetLang = document.getElementById('targetLang');
-    const swapBtn = document.getElementById('swapBtn');
-
-    const modeTranslate = document.getElementById('modeTranslate');
-    const modeConversation = document.getElementById('modeConversation');
-    const modeCamera = document.getElementById('modeCamera');
-
-    const standardView = document.getElementById('standardView');
-    const conversationView = document.getElementById('conversationView');
-    const cameraView = document.getElementById('cameraView');
-
-    const inputText = document.getElementById('inputText');
-    const outputText = document.getElementById('outputText');
-    const translateBtn = document.getElementById('translateBtn');
-    const clearBtn = document.getElementById('clearBtn');
-    const copyBtn = document.getElementById('copyBtn');
-    const micBtn = document.getElementById('micBtn');
-    const micStatus = document.getElementById('micStatus');
-    const speakResultBtn = document.getElementById('speakResultBtn');
-    const listenSourceBtn = document.getElementById('listenSourceBtn');
-    const charCount = document.getElementById('charCount');
-
-    // Conversation Elements
-    const convoChatBox = document.getElementById('convoChatBox');
-    const micPerson1 = document.getElementById('micPerson1');
-    const micPerson2 = document.getElementById('micPerson2');
-    const p1LangLabel = document.getElementById('p1LangLabel');
-    const p2LangLabel = document.getElementById('p2LangLabel');
-    const p1Status = document.getElementById('p1Status');
-    const p2Status = document.getElementById('p2Status');
-    const exportChatTxtBtn = document.getElementById('exportChatTxtBtn');
-    const exportChatPdfBtn = document.getElementById('exportChatPdfBtn');
-    const clearChatBtn = document.getElementById('clearChatBtn');
-
-    // Camera Elements
-    const ocrDropBox = document.getElementById('ocrDropBox');
-    const imageInput = document.getElementById('imageInput');
-    const ocrPreview = document.getElementById('ocrPreview');
-    const ocrStatus = document.getElementById('ocrStatus');
-    const scannedText = document.getElementById('scannedText');
-    const ocrTranslatedText = document.getElementById('ocrTranslatedText');
-    const ocrSpeakBtn = document.getElementById('ocrSpeakBtn');
-    const ocrCopyBtn = document.getElementById('ocrCopyBtn');
-    const exportOcrTxtBtn = document.getElementById('exportOcrTxtBtn');
-    const exportOcrPdfBtn = document.getElementById('exportOcrPdfBtn');
-
-    const historyList = document.getElementById('historyList');
-    const clearHistoryBtn = document.getElementById('clearHistoryBtn');
-
-    let currentAudio = null;
-    let convoEmpty = true;
-    let conversationRecords = [];
-
-    const micMap = {
-        'hi': 'hi-IN', 'en': 'en-US', 'es': 'es-ES', 'fr': 'fr-FR',
-        'de': 'de-DE', 'ja': 'ja-JP', 'bn': 'bn-IN', 'gu': 'gu-IN',
-        'mr': 'mr-IN', 'ta': 'ta-IN', 'te': 'te-IN', 'ur': 'ur-PK'
-    };
-
-    const ocrLangMap = {
-        'hi': 'hin', 'en': 'eng', 'es': 'spa', 'fr': 'fra',
-        'de': 'deu', 'ja': 'jpn', 'bn': 'ben', 'gu': 'guj',
-        'mr': 'mar', 'ta': 'tam', 'te': 'tel', 'ur': 'urd'
-    };
-
-    function updateConvoLabels() {
-        p1LangLabel.innerText = sourceLang.options[sourceLang.selectedIndex].text.replace(/^[^\s]+ /, '');
-        p2LangLabel.innerText = targetLang.options[targetLang.selectedIndex].text.replace(/^[^\s]+ /, '');
-    }
-
-    function switchMode(activeBtn, viewToShow) {
-        [modeTranslate, modeConversation, modeCamera].forEach(b => b.classList.remove('active'));
-        [standardView, conversationView, cameraView].forEach(v => v.style.display = 'none');
-
-        activeBtn.classList.add('active');
-        viewToShow.style.display = 'flex';
-    }
-
-    modeTranslate.addEventListener('click', () => switchMode(modeTranslate, standardView));
-    modeConversation.addEventListener('click', () => {
-        switchMode(modeConversation, conversationView);
-        updateConvoLabels();
-    });
-    modeCamera.addEventListener('click', () => switchMode(modeCamera, cameraView));
-
-    sourceLang.addEventListener('change', updateConvoLabels);
-    targetLang.addEventListener('change', updateConvoLabels);
-
-    swapBtn.addEventListener('click', () => {
-        const temp = sourceLang.value;
-        sourceLang.value = targetLang.value;
-        targetLang.value = temp;
-        updateConvoLabels();
-    });
-
-    inputText.addEventListener('input', () => {
-        charCount.innerText = `${inputText.value.length} chars`;
-    });
-
-    clearBtn.addEventListener('click', () => {
-        inputText.value = '';
-        outputText.innerText = 'Translation will appear here...';
-        outputText.classList.add('output-placeholder');
-        charCount.innerText = '0 chars';
-    });
-
-    copyBtn.addEventListener('click', () => {
-        if (!outputText.classList.contains('output-placeholder')) {
-            navigator.clipboard.writeText(outputText.innerText);
-            copyBtn.innerText = '✅ Copied!';
-            setTimeout(() => copyBtn.innerText = '📋 Copy', 1500);
-        }
-    });
-
-    ocrCopyBtn.addEventListener('click', () => {
-        if (!ocrTranslatedText.classList.contains('output-placeholder')) {
-            navigator.clipboard.writeText(ocrTranslatedText.innerText);
-            ocrCopyBtn.innerText = '✅ Copied!';
-            setTimeout(() => ocrCopyBtn.innerText = '📋 Copy', 1500);
-        }
-    });
-
-    // Direct Client-side Google API with Backend Fallback
-    async function requestTranslation(text, src, tgt) {
-        if (!text || !text.trim()) return '';
-        if (src === tgt) return text;
-
-        try {
-            const gtxUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${src}&tl=${tgt}&dt=t&q=${encodeURIComponent(text)}`;
-            const res = await fetch(gtxUrl);
-            if (res.ok) {
-                const data = await res.json();
-                return data[0].map(item => item[0]).join('');
-            }
-        } catch (err) {
-            console.warn('Direct browser translation failed, trying backend...', err);
-        }
-
-        const res = await fetch('/translate', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text, source: src, target: tgt })
-        });
-        const data = await res.json();
-        return data.translation || data.translated_text || data.result;
-    }
-
-    async function playInstantVoice(text, langCode, btnElement) {
-        if (!text || !text.trim()) return;
-        if (currentAudio) {
-            currentAudio.pause();
-            currentAudio = null;
-        }
-        if ('speechSynthesis' in window) {
-            window.speechSynthesis.cancel();
-        }
-
-        const originalText = btnElement ? btnElement.innerText : '';
-        if (btnElement) btnElement.innerText = '⏳';
-
-        try {
-            const formData = new FormData();
-            formData.append('text', text);
-            formData.append('lang', langCode);
-
-            const res = await fetch('/tts', {
-                method: 'POST',
-                body: formData
-            });
-
-            if (!res.ok) throw new Error('Audio failed');
-
-            const blob = await res.blob();
-            const audioUrl = URL.createObjectURL(blob);
-            currentAudio = new Audio(audioUrl);
-            currentAudio.playbackRate = 0.92;
-            currentAudio.onended = () => { if (btnElement) btnElement.innerText = originalText; };
-            await currentAudio.play();
-        } catch (err) {
-            const utterance = new SpeechSynthesisUtterance(text);
-            utterance.lang = micMap[langCode] || 'en-US';
-            utterance.rate = 0.88;
-            utterance.onend = () => { if (btnElement) btnElement.innerText = originalText; };
-            window.speechSynthesis.speak(utterance);
-        }
-    }
-
-    translateBtn.addEventListener('click', async () => {
-        const text = inputText.value.trim();
-        if (!text) return;
-
-        translateBtn.innerHTML = '<span>Translating...</span>';
-        translateBtn.style.opacity = '0.7';
-
-        try {
-            const result = await requestTranslation(text, sourceLang.value, targetLang.value);
-            outputText.classList.remove('output-placeholder');
-            outputText.innerText = result;
-            if (result) saveToHistory(text, result, sourceLang.value, targetLang.value);
-        } catch (err) {
-            outputText.classList.remove('output-placeholder');
-            outputText.innerText = 'Translation failed. Please try again.';
-        } finally {
-            translateBtn.innerHTML = '<span>Translate</span><span>→</span>';
-            translateBtn.style.opacity = '1';
-        }
-    });
-
-    speakResultBtn.addEventListener('click', () => {
-        if (!outputText.classList.contains('output-placeholder')) {
-            playInstantVoice(outputText.innerText, targetLang.value, speakResultBtn);
-        }
-    });
-    listenSourceBtn.addEventListener('click', () => {
-        playInstantVoice(inputText.value, sourceLang.value, listenSourceBtn);
-    });
-
-    ocrSpeakBtn.addEventListener('click', () => {
-        if (!ocrTranslatedText.classList.contains('output-placeholder')) {
-            playInstantVoice(ocrTranslatedText.innerText, targetLang.value, ocrSpeakBtn);
-        }
-    });
-
-    // Standard Mic Handler
-    let stdRec = null;
-    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
-        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-        stdRec = new SpeechRec();
-        stdRec.continuous = false;
-        stdRec.interimResults = false;
-
-        stdRec.onstart = () => {
-            micBtn.classList.add('recording');
-            micStatus.innerText = 'Listening...';
-        };
-        stdRec.onresult = (e) => {
-            const transcript = e.results[0][0].transcript;
-            inputText.value = transcript;
-            charCount.innerText = `${transcript.length} chars`;
-            translateBtn.click();
-        };
-        stdRec.onerror = () => {
-            micBtn.classList.remove('recording');
-            micStatus.innerText = 'Tap microphone to speak';
-        };
-        stdRec.onend = () => {
-            micBtn.classList.remove('recording');
-            micStatus.innerText = 'Tap microphone to speak';
-        };
-    }
-
-    micBtn.addEventListener('click', () => {
-        if (!stdRec) return alert('Speech recognition not supported in this browser.');
-        if (micBtn.classList.contains('recording')) stdRec.stop();
-        else {
-            stdRec.lang = micMap[sourceLang.value] || 'en-US';
-            stdRec.start();
-        }
-    });
-
-    // Camera & Client-Side OCR Handler
-    ocrDropBox.addEventListener('click', () => imageInput.click());
-
-    imageInput.addEventListener('change', async (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-
-        const reader = new FileReader();
-        reader.onload = (event) => {
-            ocrPreview.src = event.target.result;
-            ocrPreview.style.display = 'block';
-        };
-        reader.readAsDataURL(file);
-
-        ocrStatus.style.display = 'block';
-        ocrStatus.innerText = '⏳ AI is reading text from image (5-10 sec)...';
-        scannedText.classList.remove('output-placeholder');
-        scannedText.innerText = 'Extracting text...';
-
-        try {
-            const tessLang = ocrLangMap[sourceLang.value] || 'eng';
-            const worker = await Tesseract.createWorker(tessLang);
-            const ret = await worker.recognize(file);
-            await worker.terminate();
-
-            const rawText = ret.data.text.trim();
-            if (!rawText) {
-                throw new Error('No readable text found in image. Try a clearer photo.');
-            }
-
-            scannedText.innerText = rawText;
-            ocrStatus.innerText = '⏳ Translating extracted text...';
-
-            const translatedResult = await requestTranslation(rawText, sourceLang.value, targetLang.value);
-            ocrTranslatedText.classList.remove('output-placeholder');
-            ocrTranslatedText.innerText = translatedResult;
-            ocrStatus.innerText = '✅ Scan & Translation Complete!';
-
-            saveToHistory(`[Photo] ${rawText.slice(0, 35)}...`, translatedResult, sourceLang.value, targetLang.value);
-
-        } catch (err) {
-            console.error('OCR Error:', err);
-            ocrStatus.innerText = '❌ ' + (err.message || 'Failed to scan. Try a clearer picture.');
-            scannedText.innerText = 'Could not read text clearly.';
-        }
-        imageInput.value = '';
-    });
-
-    // 2-Way Speech Recognition
-    function appendConvoBubble(orig, trans, isPerson1) {
-        if (convoEmpty) {
-            convoChatBox.innerHTML = '';
-            convoEmpty = false;
-        }
-
-        const speakerLabel = isPerson1 ? `Person 1 (${sourceLang.value.toUpperCase()})` : `Person 2 (${targetLang.value.toUpperCase()})`;
-        const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-        conversationRecords.push({
-            speaker: speakerLabel,
-            original: orig,
-            translated: trans,
-            time: timestamp
-        });
-
-        const bubble = document.createElement('div');
-        bubble.className = `chat-bubble ${isPerson1 ? 'left' : 'right'}`;
-        bubble.innerHTML = `
-            <span class="bubble-label">${speakerLabel} • ${timestamp}</span>
-            <span class="bubble-orig">"${escapeHtml(orig || '')}"</span>
-            <span class="bubble-trans">👉 ${escapeHtml(trans || '')}</span>
-        `;
-        convoChatBox.appendChild(bubble);
-        convoChatBox.scrollTop = convoChatBox.scrollHeight;
-    }
-
-    function createRecognizer(onResult, onEnd, btnElem, statusElem) {
-        if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) return null;
-        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-        const rec = new SpeechRec();
-        rec.continuous = false;
-        rec.interimResults = true;
-
-        let accumulated = '';
-        rec.onstart = () => {
-            accumulated = '';
-            btnElem.classList.add('recording');
-            statusElem.innerText = 'Listening...';
-        };
-        rec.onresult = (e) => {
-            let interim = '';
-            for (let i = e.resultIndex; i < e.results.length; ++i) {
-                if (e.results[i].isFinal) accumulated += e.results[i][0].transcript;
-                else interim += e.results[i][0].transcript;
-            }
-            onResult(accumulated || interim);
-        };
-        rec.onerror = () => {
-            btnElem.classList.remove('recording');
-            statusElem.innerText = 'Tap to speak';
-        };
-        rec.onend = () => {
-            btnElem.classList.remove('recording');
-            statusElem.innerText = 'Tap to speak';
-            onEnd(accumulated);
-        };
-        return rec;
-    }
-
-    const p1Rec = createRecognizer(
-        (text) => { p1Status.innerText = text.slice(0, 18) + '...'; },
-        async (finalText) => {
-            if (!finalText.trim()) return;
-            p1Status.innerText = 'Translating...';
-            try {
-                const trans = await requestTranslation(finalText, sourceLang.value, targetLang.value);
-                appendConvoBubble(finalText, trans, true);
-                saveToHistory(finalText, trans, sourceLang.value, targetLang.value);
-                p1Status.innerText = '🔊 Speaking...';
-                await playInstantVoice(trans, targetLang.value, null);
-                p1Status.innerText = 'Tap to speak';
-            } catch(e) { p1Status.innerText = 'Error'; }
-        },
-        micPerson1, p1Status
-    );
-
-    micPerson1.addEventListener('click', () => {
-        if (!p1Rec) return alert('Mic not supported in this browser. Use Chrome.');
-        if (micPerson1.classList.contains('recording')) p1Rec.stop();
-        else {
-            p1Rec.lang = micMap[sourceLang.value] || 'en-US';
-            p1Rec.start();
-        }
-    });
-
-    const p2Rec = createRecognizer(
-        (text) => { p2Status.innerText = text.slice(0, 18) + '...'; },
-        async (finalText) => {
-            if (!finalText.trim()) return;
-            p2Status.innerText = 'Translating...';
-            try {
-                const trans = await requestTranslation(finalText, targetLang.value, sourceLang.value);
-                appendConvoBubble(finalText, trans, false);
-                saveToHistory(finalText, trans, targetLang.value, sourceLang.value);
-                p2Status.innerText = '🔊 Speaking...';
-                await playInstantVoice(trans, sourceLang.value, null);
-                p2Status.innerText = 'Tap to speak';
-            } catch(e) { p2Status.innerText = 'Error'; }
-        },
-        micPerson2, p2Status
-    );
-
-    micPerson2.addEventListener('click', () => {
-        if (!p2Rec) return alert('Mic not supported in this browser. Use Chrome.');
-        if (micPerson2.classList.contains('recording')) p2Rec.stop();
-        else {
-            p2Rec.lang = micMap[targetLang.value] || 'hi-IN';
-            p2Rec.start();
-        }
-    });
-
-    clearChatBtn.addEventListener('click', () => {
-        conversationRecords = [];
-        convoChatBox.innerHTML = '<div style="font-size: 12px; color: var(--text-dim); text-align: center; margin: auto;">Tap Person 1 or Person 2. Instant translation & auto voice play!</div>';
-        convoEmpty = true;
-    });
-
-    // Download Helpers (TXT & PDF)
-    function triggerDownload(content, filename, mimeType) {
-        const blob = new Blob([content], { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    }
-
-    exportChatTxtBtn.addEventListener('click', () => {
-        if (conversationRecords.length === 0) return alert('No conversation to export yet!');
-        let txt = `====================================\n   VAANI - LIVE CONVERSATION TRANSCRIPT\n   Exported on: ${new Date().toLocaleString()}\n====================================\n\n`;
-        conversationRecords.forEach((item, index) => {
-            txt += `[${index + 1}] ${item.speaker} (${item.time})\nOriginal:   ${item.original}\nTranslated: ${item.translated}\n------------------------------------\n`;
-        });
-        triggerDownload(txt, `Vaani_Conversation_${Date.now()}.txt`, 'text/plain;charset=utf-8');
-    });
-
-    exportChatPdfBtn.addEventListener('click', () => {
-        if (conversationRecords.length === 0) return alert('No conversation to export yet!');
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-        doc.setFontSize(16);
-        doc.setTextColor(30, 64, 175);
-        doc.text("Vaani AI - Conversation Transcript", 40, 50);
-        doc.setFontSize(10);
-        doc.setTextColor(120, 120, 120);
-        doc.text(`Generated on: ${new Date().toLocaleString()}`, 40, 68);
-        doc.line(40, 75, 550, 75);
-        let yPos = 95;
-        doc.setFontSize(10);
-        conversationRecords.forEach((item, idx) => {
-            if (yPos > 740) { doc.addPage(); yPos = 50; }
-            doc.setTextColor(20, 20, 20);
-            doc.setFont("helvetica", "bold");
-            doc.text(`${idx + 1}. ${item.speaker} • ${item.time}`, 40, yPos);
-            yPos += 14;
-            doc.setFont("helvetica", "normal");
-            doc.setTextColor(70, 70, 70);
-            const origLines = doc.splitTextToSize(`Original: ${item.original}`, 500);
-            doc.text(origLines, 45, yPos);
-            yPos += (origLines.length * 12) + 2;
-            doc.setTextColor(0, 100, 0);
-            const transLines = doc.splitTextToSize(`Translated: ${item.translated}`, 500);
-            doc.text(transLines, 45, yPos);
-            yPos += (transLines.length * 12) + 14;
-        });
-        doc.save(`Vaani_Conversation_${Date.now()}.pdf`);
-    });
-
-    exportOcrTxtBtn.addEventListener('click', () => {
-        const raw = scannedText.innerText.trim();
-        const trans = ocrTranslatedText.innerText.trim();
-        if (!raw || scannedText.classList.contains('output-placeholder')) return alert('No scanned document text to export!');
-        let txt = `====================================\n   VAANI - SCANNED DOCUMENT OCR REPORT\n   Date: ${new Date().toLocaleString()}\n====================================\n\n[ORIGINAL EXTRACTED TEXT]\n${raw}\n\n------------------------------------\n[TRANSLATED TEXT]\n${trans}\n`;
-        triggerDownload(txt, `Vaani_Scanned_Doc_${Date.now()}.txt`, 'text/plain;charset=utf-8');
-    });
-
-    exportOcrPdfBtn.addEventListener('click', () => {
-        const raw = scannedText.innerText.trim();
-        const trans = ocrTranslatedText.innerText.trim();
-        if (!raw || scannedText.classList.contains('output-placeholder')) return alert('No scanned document text to export!');
-        const { jsPDF } = window.jspdf;
-        const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-        doc.setFontSize(16);
-        doc.setTextColor(30, 64, 175);
-        doc.text("Vaani AI - Document OCR & Translation Report", 40, 50);
-        doc.setFontSize(9);
-        doc.setTextColor(120, 120, 120);
-        doc.text(`Scanned: ${new Date().toLocaleString()}`, 40, 68);
-        doc.line(40, 75, 550, 75);
-        let yPos = 95;
-        doc.setFontSize(11);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(20, 20, 20);
-        doc.text("1. Original Extracted Content:", 40, yPos);
-        yPos += 16;
-        doc.setFontSize(10);
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(70, 70, 70);
-        const splitRaw = doc.splitTextToSize(raw, 500);
-        doc.text(splitRaw, 40, yPos);
-        yPos += (splitRaw.length * 12) + 20;
-        if (yPos > 700) { doc.addPage(); yPos = 50; }
-        doc.setFontSize(11);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(0, 100, 0);
-        doc.text("2. Translated Content:", 40, yPos);
-        yPos += 16;
-        doc.setFontSize(10);
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(30, 30, 30);
-        const splitTrans = doc.splitTextToSize(trans, 500);
-        doc.text(splitTrans, 40, yPos);
-        doc.save(`Vaani_Document_OCR_${Date.now()}.pdf`);
-    });
-
-    // History Helpers
-    function getHistory() { return JSON.parse(localStorage.getItem('vaani_history') || '[]'); }
-    function saveToHistory(sourceText, transText, sLang, tLang) {
-        if (!sourceText || !transText) return;
-        let history = getHistory();
-        history.unshift({
-            id: Date.now(), 
-            sourceText: String(sourceText), 
-            transText: String(transText), 
-            sLang: String(sLang), 
-            tLang: String(tLang), 
-            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        });
-        if (history.length > 20) history = history.slice(0, 20);
-        localStorage.setItem('vaani_history', JSON.stringify(history));
-        renderHistory();
-    }
-    function renderHistory() {
-        const history = getHistory();
-        if (history.length === 0) {
-            historyList.innerHTML = '<div style="font-size: 11px; color: var(--text-dim); text-align: center; padding: 10px 0;">No translation history yet.</div>';
-            return;
-        }
-        historyList.innerHTML = history.map(item => `
-            <div class="history-item">
-                <div class="orig">${escapeHtml(item.sourceText || '')}</div>
-                <div class="trans">${escapeHtml(item.transText || '')}</div>
-                <div class="history-meta">
-                    <span>${(item.sLang || '').toUpperCase()} → ${(item.tLang || '').toUpperCase()} • ${item.time}</span>
-                    <button class="history-btn" onclick="playInstantVoice('${escapeQuotes(item.transText || '')}', '${item.tLang}')">🔊 Listen</button>
-                </div>
-            </div>
-        `).join('');
-    }
-    function escapeHtml(str) { 
-        if (!str) return '';
-        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); 
-    }
-    function escapeQuotes(str) { 
-        if (!str) return '';
-        return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;'); 
-    }
-    clearHistoryBtn.addEventListener('click', () => { localStorage.removeItem('vaani_history'); renderHistory(); });
-
-    renderHistory();
-    updateConvoLabels();
-
-    // Automatic Online / Offline Status Indicator
-    const statusChip = document.querySelector('.status-chip');
-    function updateNetworkStatus() {
-        if (!statusChip) return;
-        if (navigator.onLine) {
-            statusChip.innerHTML = '<span class="status-dot"></span> Online';
-            statusChip.style.background = 'rgba(16, 185, 129, 0.12)';
-            statusChip.style.borderColor = 'rgba(16, 185, 129, 0.3)';
-            statusChip.style.color = '#10b981';
-        } else {
-            statusChip.innerHTML = '<span class="status-dot" style="background:#ef4444;"></span> Offline';
-            statusChip.style.background = 'rgba(239, 68, 68, 0.15)';
-            statusChip.style.borderColor = 'rgba(239, 68, 68, 0.35)';
-            statusChip.style.color = '#ef4444';
-        }
-    }
-    window.addEventListener('online', updateNetworkStatus);
-    window.addEventListener('offline', updateNetworkStatus);
-    updateNetworkStatus();
-
-    // Register Service Worker for PWA
-    if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/static/service-worker.js')
-                .then(reg => console.log('Vaani PWA Service Worker Registered', reg))
-                .catch(err => console.log('Service Worker Failed', err));
-        });
-    }
-</script>
+  </script>
 </body>
 </html>
