@@ -942,6 +942,10 @@
 
   <!-- Core Application JavaScript -->
   <script>
+    // Global Meet state declared first so early helpers never hit Temporal Dead Zone
+    let currentRoomId = null;
+    let meetRecognition = null;
+
     // 1. Theme Engine
     const themeToggleBtn = document.getElementById('themeToggleBtn');
     const rootElem = document.documentElement;
@@ -1002,14 +1006,16 @@
     const p2LangLabel = document.getElementById('p2LangLabel');
     const myMeetLangLabel = document.getElementById('myMeetLangLabel');
 
+    function restartMeetSpeechWithNewLang() {
+      if (!currentRoomId || !meetRecognition) return;
+      try { meetRecognition.stop(); } catch (e) {}
+    }
+
     function syncLangLabels() {
       p1LangLabel.innerText = sourceLang.value.toUpperCase();
       p2LangLabel.innerText = targetLang.value.toUpperCase();
       if (myMeetLangLabel) myMeetLangLabel.innerText = sourceLang.value.toUpperCase();
-      // Restart Meet speech recognition immediately if user changes language mid-call
-      if (typeof restartMeetSpeechWithNewLang === 'function') {
-        restartMeetSpeechWithNewLang();
-      }
+      restartMeetSpeechWithNewLang();
     }
     sourceLang.addEventListener('change', syncLangLabels);
     targetLang.addEventListener('change', syncLangLabels);
@@ -1058,14 +1064,12 @@
         utter.volume = 1.0;
         utter.rate = 1.02;
 
-        // Match best available voice for target language
         if (availableVoices.length > 0) {
           const matchedVoice = availableVoices.find(v => v.lang.toLowerCase() === targetLocale.toLowerCase()) ||
                                availableVoices.find(v => v.lang.toLowerCase().startsWith(langCode.toLowerCase()));
           if (matchedVoice) utter.voice = matchedVoice;
         }
 
-        // Fallback timer so queue never freezes even if browser skips onend
         const maxWaitMs = Math.min(12000, Math.max(2500, text.length * 110));
         const safetyTimer = setTimeout(resolve, maxWaitMs);
 
@@ -1327,8 +1331,6 @@
     const pendingCandidatesMap = {};
     let unsubscribers = [];
     let localStream = null;
-    let currentRoomId = null;
-    let meetRecognition = null;
     let meetRecRestartTimer = null;
     let isMeetRecRunning = false;
     let isMicEnabled = true;
@@ -1336,7 +1338,7 @@
     let isFullScreenMeet = false;
     const myPeerId = 'peer_' + Math.random().toString(36).substring(2, 9);
 
-    // Sequential Audio Queue for Meet Translations (never drops or cuts off sentences)
+    // Sequential Audio Queue for Meet Translations
     const meetSpeechQueue = [];
     let isMeetSpeakingTTS = false;
 
@@ -1346,7 +1348,7 @@
       if (isMeetSpeakingTTS) return;
 
       isMeetSpeakingTTS = true;
-      setAllRemoteVolumes(0.10); // Duck partner raw voice while translated audio plays
+      setAllRemoteVolumes(0.10);
 
       while (meetSpeechQueue.length > 0 && currentRoomId && liveMeetTransToggle.checked) {
         const item = meetSpeechQueue.shift();
@@ -1631,11 +1633,6 @@
       }
       interimEl.innerText = `🎙️ You: ${text}...`;
       meetTranscriptBox.scrollTop = meetTranscriptBox.scrollHeight;
-    }
-
-    function restartMeetSpeechWithNewLang() {
-      if (!currentRoomId || !meetRecognition) return;
-      try { meetRecognition.stop(); } catch (e) {}
     }
 
     function startMeetSpeechTranslator(db, collection, addDoc, serverTimestamp, myName) {
