@@ -606,7 +606,6 @@
       transition: all 0.25s ease;
     }
 
-    /* Pinned / Expanded Single Video Card */
     .video-card.pinned-video {
       grid-column: 1 / -1;
       aspect-ratio: 16 / 9;
@@ -669,12 +668,21 @@
       color: #fca5a5;
     }
 
+    .meet-live-status {
+      font-size: 11px;
+      color: #60a5fa;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
     .meet-transcript-box {
       background: var(--surface-output);
       border: 1px solid var(--border-glass);
       border-radius: 12px;
       padding: 10px;
-      height: 155px;
+      height: 165px;
       overflow-y: auto;
       font-size: 12px;
     }
@@ -688,6 +696,7 @@
     .meet-caption-item:last-child { border-bottom: none; }
     .meet-caption-orig { color: var(--text-muted); font-size: 11px; }
     .meet-caption-trans { color: var(--text-heading); font-weight: 600; }
+    .meet-interim-line { color: #93c5fd; font-style: italic; padding: 4px; font-size: 11.5px; }
 
     /* Recent History */
     .history-section {
@@ -908,8 +917,13 @@
           <button class="meet-btn meet-btn-end" id="leaveRoomBtn">📞 Leave</button>
         </div>
 
+        <div class="meet-live-status">
+          <span id="meetSpeechStatus">🎙️ Listening in your language...</span>
+          <span style="color:var(--text-muted);">Left dropdown = Your Voice</span>
+        </div>
+
         <div class="meet-transcript-box" id="meetTranscriptBox">
-          <div style="color:var(--text-muted); text-align:center;">
+          <div style="color:var(--text-muted); text-align:center;" id="meetPlaceholderMsg">
             Live translated captions will appear here as anyone speaks...
           </div>
         </div>
@@ -992,6 +1006,10 @@
       p1LangLabel.innerText = sourceLang.value.toUpperCase();
       p2LangLabel.innerText = targetLang.value.toUpperCase();
       if (myMeetLangLabel) myMeetLangLabel.innerText = sourceLang.value.toUpperCase();
+      // Restart Meet speech recognition immediately if user changes language mid-call
+      if (typeof restartMeetSpeechWithNewLang === 'function') {
+        restartMeetSpeechWithNewLang();
+      }
     }
     sourceLang.addEventListener('change', syncLangLabels);
     targetLang.addEventListener('change', syncLangLabels);
@@ -1003,9 +1021,22 @@
     });
     syncLangLabels();
 
-    // 5. Translation & TTS Engine
+    // 5. Translation & Sequential Voice Queue Engine
+    const langLocaleMap = {
+      en: 'en-US', hi: 'hi-IN', bn: 'bn-IN', gu: 'gu-IN',
+      mr: 'mr-IN', ta: 'ta-IN', te: 'te-IN', ur: 'ur-PK',
+      es: 'es-ES', fr: 'fr-FR', de: 'de-DE', ja: 'ja-JP'
+    };
+
+    let availableVoices = [];
+    if ('speechSynthesis' in window) {
+      const loadVoices = () => { availableVoices = window.speechSynthesis.getVoices(); };
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
     async function translateTextAPI(text, src, tgt) {
-      if (!text.trim()) return '';
+      if (!text || !text.trim()) return '';
       if (src === tgt) return text;
       const res = await fetch('/translate', {
         method: 'POST',
@@ -1016,20 +1047,33 @@
       return data.translation || '';
     }
 
-    function speakText(text, langCode) {
+    function speakText(text, langCode, cancelPrevious = true) {
       return new Promise((resolve) => {
-        if (!text) return resolve();
-        if ('speechSynthesis' in window) {
-          window.speechSynthesis.cancel();
-          const utter = new SpeechSynthesisUtterance(text);
-          utter.lang = langCode;
-          utter.volume = 1.0;
-          utter.onend = resolve;
-          utter.onerror = resolve;
-          window.speechSynthesis.speak(utter);
-        } else {
-          resolve();
+        if (!text || !('speechSynthesis' in window)) return resolve();
+        if (cancelPrevious) window.speechSynthesis.cancel();
+
+        const targetLocale = langLocaleMap[langCode] || langCode;
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = targetLocale;
+        utter.volume = 1.0;
+        utter.rate = 1.02;
+
+        // Match best available voice for target language
+        if (availableVoices.length > 0) {
+          const matchedVoice = availableVoices.find(v => v.lang.toLowerCase() === targetLocale.toLowerCase()) ||
+                               availableVoices.find(v => v.lang.toLowerCase().startsWith(langCode.toLowerCase()));
+          if (matchedVoice) utter.voice = matchedVoice;
         }
+
+        // Fallback timer so queue never freezes even if browser skips onend
+        const maxWaitMs = Math.min(12000, Math.max(2500, text.length * 110));
+        const safetyTimer = setTimeout(resolve, maxWaitMs);
+
+        utter.onend = () => { clearTimeout(safetyTimer); resolve(); };
+        utter.onerror = () => { clearTimeout(safetyTimer); resolve(); };
+
+        window.speechSynthesis.resume();
+        window.speechSynthesis.speak(utter);
       });
     }
 
@@ -1275,43 +1319,62 @@
     const localVideo = document.getElementById('localVideo');
     const toggleMicBtn = document.getElementById('toggleMicBtn');
     const toggleCamBtn = document.getElementById('toggleCamBtn');
+    const meetSpeechStatus = document.getElementById('meetSpeechStatus');
     const meetTranscriptBox = document.getElementById('meetTranscriptBox');
 
-    const peerConnections = {}; // Map of peerId -> RTCPeerConnection
-    const remoteVideosMap = {}; // Map of peerId -> HTMLVideoElement
-    const pendingCandidatesMap = {}; // Map of peerId -> RTCIceCandidateInit[]
+    const peerConnections = {};
+    const remoteVideosMap = {};
+    const pendingCandidatesMap = {};
     let unsubscribers = [];
     let localStream = null;
     let currentRoomId = null;
     let meetRecognition = null;
+    let meetRecRestartTimer = null;
+    let isMeetRecRunning = false;
     let isMicEnabled = true;
     let isCamEnabled = true;
     let isFullScreenMeet = false;
     const myPeerId = 'peer_' + Math.random().toString(36).substring(2, 9);
 
+    // Sequential Audio Queue for Meet Translations (never drops or cuts off sentences)
+    const meetSpeechQueue = [];
+    let isMeetSpeakingTTS = false;
+
+    async function enqueueMeetSpeech(text, langCode) {
+      if (!text || !liveMeetTransToggle.checked) return;
+      meetSpeechQueue.push({ text, langCode });
+      if (isMeetSpeakingTTS) return;
+
+      isMeetSpeakingTTS = true;
+      setAllRemoteVolumes(0.10); // Duck partner raw voice while translated audio plays
+
+      while (meetSpeechQueue.length > 0 && currentRoomId && liveMeetTransToggle.checked) {
+        const item = meetSpeechQueue.shift();
+        await speakText(item.text, item.langCode, false);
+      }
+
+      isMeetSpeakingTTS = false;
+      updatePartnerAudioDucking();
+    }
+
     const rtcConfig = {
       iceServers: [{ urls: ['stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }]
     };
 
-    // Screen Size Controls (Small vs Full Screen)
     toggleScreenSizeBtn.addEventListener('click', () => {
       isFullScreenMeet = !isFullScreenMeet;
       document.body.classList.toggle('meet-fullscreen-mode', isFullScreenMeet);
       toggleScreenSizeBtn.innerText = isFullScreenMeet ? '🗗 Small Screen' : '⛶ Full Screen';
     });
 
-    // Pin / Expand any single participant's video card
     window.togglePinCard = function(cardId) {
       const card = document.getElementById(cardId);
       if (!card) return;
       const alreadyPinned = card.classList.contains('pinned-video');
       document.querySelectorAll('.video-card').forEach(c => c.classList.remove('pinned-video'));
-      if (!alreadyPinned) {
-        card.classList.add('pinned-video');
-      }
+      if (!alreadyPinned) card.classList.add('pinned-video');
     };
 
-    // Audio Ducking across ALL connected remote participants
     function setAllRemoteVolumes(vol) {
       Object.values(remoteVideosMap).forEach(vid => {
         if (vid) vid.volume = vol;
@@ -1319,9 +1382,20 @@
     }
 
     function updatePartnerAudioDucking() {
-      setAllRemoteVolumes(liveMeetTransToggle.checked ? 0.20 : 1.0);
+      if (isMeetSpeakingTTS) {
+        setAllRemoteVolumes(0.10);
+      } else {
+        setAllRemoteVolumes(liveMeetTransToggle.checked ? 0.20 : 1.0);
+      }
     }
-    liveMeetTransToggle.addEventListener('change', updatePartnerAudioDucking);
+    liveMeetTransToggle.addEventListener('change', () => {
+      if (!liveMeetTransToggle.checked && 'speechSynthesis' in window) {
+        meetSpeechQueue.length = 0;
+        window.speechSynthesis.cancel();
+        isMeetSpeakingTTS = false;
+      }
+      updatePartnerAudioDucking();
+    });
 
     function updateParticipantCount() {
       const count = 1 + Object.keys(remoteVideosMap).length;
@@ -1339,6 +1413,7 @@
       localStream.getAudioTracks().forEach(t => (t.enabled = isMicEnabled));
       toggleMicBtn.innerText = isMicEnabled ? '🎙️ Mic On' : '🔇 Mic Off';
       toggleMicBtn.classList.toggle('off', !isMicEnabled);
+      meetSpeechStatus.innerText = isMicEnabled ? `🎙️ Listening (${sourceLang.value.toUpperCase()})...` : '🔇 Mic muted';
     });
 
     toggleCamBtn.addEventListener('click', () => {
@@ -1438,7 +1513,7 @@
     }
 
     async function setupMultiDeviceRoom(roomId, isHost) {
-      const { doc, setDoc, getDoc, collection, addDoc, onSnapshot, query, where, orderBy, serverTimestamp, deleteDoc } = window.vaaniFirestoreTools;
+      const { doc, setDoc, getDoc, collection, addDoc, onSnapshot, query, where, orderBy, serverTimestamp } = window.vaaniFirestoreTools;
       const db = window.vaaniDb;
       const myName = window.vaaniAuth?.currentUser?.displayName?.split(' ')[0] || 'User';
 
@@ -1446,18 +1521,12 @@
       const roomRef = doc(db, 'meetings', currentRoomId);
 
       if (isHost) {
-        await setDoc(roomRef, {
-          hostId: myPeerId,
-          createdAt: serverTimestamp()
-        });
+        await setDoc(roomRef, { hostId: myPeerId, createdAt: serverTimestamp() });
       } else {
         const roomSnap = await getDoc(roomRef);
-        if (!roomSnap.exists()) {
-          throw new Error('Room not found! Check the Room ID.');
-        }
+        if (!roomSnap.exists()) throw new Error('Room not found! Check the Room ID.');
       }
 
-      // Register myself in participants subcollection
       const myParticipantRef = doc(db, 'meetings', currentRoomId, 'participants', myPeerId);
       await setDoc(myParticipantRef, {
         peerId: myPeerId,
@@ -1465,7 +1534,6 @@
         joinedAt: serverTimestamp()
       });
 
-      // Listen for incoming WebRTC signals addressed to me
       const signalsQuery = query(collection(db, 'meetings', currentRoomId, 'signals'), where('to', '==', myPeerId));
       const unsubSignals = onSnapshot(signalsQuery, async (snap) => {
         for (const change of snap.docChanges()) {
@@ -1477,7 +1545,6 @@
               const pc = createPeerConnectionForUser(senderId, sig.senderName || 'Participant', db, collection, addDoc);
               await pc.setRemoteDescription(new RTCSessionDescription(sig.offer));
 
-              // Flush queued ICE candidates
               for (const cand of (pendingCandidatesMap[senderId] || [])) {
                 await pc.addIceCandidate(new RTCIceCandidate(cand));
               }
@@ -1514,7 +1581,6 @@
       });
       unsubscribers.push(unsubSignals);
 
-      // Listen for other participants joining or leaving
       const participantsRef = collection(db, 'meetings', currentRoomId, 'participants');
       const unsubParticipants = onSnapshot(participantsRef, async (snap) => {
         for (const change of snap.docChanges()) {
@@ -1522,7 +1588,6 @@
           if (pData.peerId === myPeerId) continue;
 
           if (change.type === 'added') {
-            // Deterministic tie-breaker: higher peerId initiates the WebRTC offer
             if (myPeerId > pData.peerId) {
               const pc = createPeerConnectionForUser(pData.peerId, pData.name, db, collection, addDoc);
               const offer = await pc.createOffer();
@@ -1550,41 +1615,120 @@
       listenToPartnerCaptions(db, collection, query, orderBy, onSnapshot);
     }
 
+    function updateInterimCaption(text) {
+      let interimEl = document.getElementById('meetInterimLine');
+      if (!text) {
+        if (interimEl) interimEl.remove();
+        return;
+      }
+      const ph = document.getElementById('meetPlaceholderMsg');
+      if (ph) ph.remove();
+      if (!interimEl) {
+        interimEl = document.createElement('div');
+        interimEl.id = 'meetInterimLine';
+        interimEl.className = 'meet-interim-line';
+        meetTranscriptBox.appendChild(interimEl);
+      }
+      interimEl.innerText = `🎙️ You: ${text}...`;
+      meetTranscriptBox.scrollTop = meetTranscriptBox.scrollHeight;
+    }
+
+    function restartMeetSpeechWithNewLang() {
+      if (!currentRoomId || !meetRecognition) return;
+      try { meetRecognition.stop(); } catch (e) {}
+    }
+
     function startMeetSpeechTranslator(db, collection, addDoc, serverTimestamp, myName) {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRec) return;
+      if (!SpeechRec) {
+        meetSpeechStatus.innerText = '⚠️ Speech recognition not supported in this browser';
+        return;
+      }
 
-      meetRecognition = new SpeechRec();
-      meetRecognition.continuous = true;
-      meetRecognition.interimResults = false;
+      if (meetRecRestartTimer) clearTimeout(meetRecRestartTimer);
+      if (meetRecognition) {
+        try { meetRecognition.onend = null; meetRecognition.stop(); } catch (e) {}
+      }
 
-      meetRecognition.onresult = async (event) => {
-        if (!isMicEnabled || !liveMeetTransToggle.checked || !currentRoomId) return;
-        const transcript = event.results[event.results.length - 1][0].transcript.trim();
-        if (!transcript) return;
+      const rec = new SpeechRec();
+      meetRecognition = rec;
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
 
-        await addDoc(collection(db, 'meetings', currentRoomId, 'captions'), {
-          senderId: myPeerId,
-          senderName: myName,
-          text: transcript,
-          spokenLang: sourceLang.value,
-          createdAt: serverTimestamp()
-        });
+      const scheduleRestart = () => {
+        isMeetRecRunning = false;
+        if (!currentRoomId) return;
+        clearTimeout(meetRecRestartTimer);
+        meetRecRestartTimer = setTimeout(() => {
+          if (!currentRoomId || isMeetRecRunning) return;
+          try {
+            rec.lang = sourceLang.options[sourceLang.selectedIndex].getAttribute('data-locale') || sourceLang.value;
+            rec.start();
+          } catch (e) {
+            scheduleRestart();
+          }
+        }, 250);
       };
 
-      meetRecognition.onend = () => {
-        if (currentRoomId) {
-          try { meetRecognition.start(); } catch (e) {}
+      rec.onstart = () => {
+        isMeetRecRunning = true;
+        if (isMicEnabled) {
+          meetSpeechStatus.innerText = `🎙️ Listening (${sourceLang.value.toUpperCase()})...`;
         }
       };
 
-      meetRecognition.lang = sourceLang.options[sourceLang.selectedIndex].getAttribute('data-locale') || sourceLang.value;
-      try { meetRecognition.start(); } catch (e) {}
+      rec.onresult = async (event) => {
+        if (!isMicEnabled || !currentRoomId) return;
+
+        let interimTranscript = '';
+        let finalTranscript = '';
+
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const piece = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalTranscript += piece;
+          } else {
+            interimTranscript += piece;
+          }
+        }
+
+        updateInterimCaption(interimTranscript.trim());
+
+        const cleanFinal = finalTranscript.trim();
+        if (cleanFinal) {
+          updateInterimCaption('');
+          await addDoc(collection(db, 'meetings', currentRoomId, 'captions'), {
+            senderId: myPeerId,
+            senderName: myName,
+            text: cleanFinal,
+            spokenLang: sourceLang.value,
+            createdAt: serverTimestamp()
+          });
+        }
+      };
+
+      rec.onerror = (event) => {
+        isMeetRecRunning = false;
+        if (event.error === 'not-allowed') {
+          meetSpeechStatus.innerText = '🚫 Mic permission blocked';
+          return;
+        }
+        scheduleRestart();
+      };
+
+      rec.onend = () => {
+        updateInterimCaption('');
+        scheduleRestart();
+      };
+
+      rec.lang = sourceLang.options[sourceLang.selectedIndex].getAttribute('data-locale') || sourceLang.value;
+      try { rec.start(); } catch (e) { scheduleRestart(); }
     }
 
     function listenToPartnerCaptions(db, collection, query, orderBy, onSnapshot) {
       const q = query(collection(db, 'meetings', currentRoomId, 'captions'), orderBy('createdAt', 'asc'));
-      meetTranscriptBox.innerHTML = '';
+      meetTranscriptBox.innerHTML = '<div style="color:var(--text-muted); text-align:center;" id="meetPlaceholderMsg">Live translated captions will appear here as anyone speaks...</div>';
 
       const unsubCaptions = onSnapshot(q, async (snapshot) => {
         for (const change of snapshot.docChanges()) {
@@ -1603,20 +1747,16 @@
               const myPreferredLang = sourceLang.value;
               let finalTranslated = data.text;
 
-              if (data.spokenLang !== myPreferredLang) {
+              if (data.spokenLang && data.spokenLang !== myPreferredLang) {
                 try {
-                  finalTranslated = await translateTextAPI(data.text, data.spokenLang || 'auto', myPreferredLang);
+                  finalTranslated = await translateTextAPI(data.text, data.spokenLang, myPreferredLang);
                 } catch (err) {
                   console.error('Live translate error:', err);
                 }
               }
 
               appendMeetCaption(speakerLabel, data.text, finalTranslated);
-
-              // Duck all remote speakers down to 10% while speaking translated audio clearly
-              setAllRemoteVolumes(0.10);
-              await speakText(finalTranslated, myPreferredLang);
-              updatePartnerAudioDucking();
+              enqueueMeetSpeech(finalTranslated, myPreferredLang);
             }
           }
         }
@@ -1625,6 +1765,9 @@
     }
 
     function appendMeetCaption(speaker, original, translated) {
+      const ph = document.getElementById('meetPlaceholderMsg');
+      if (ph) ph.remove();
+
       const div = document.createElement('div');
       div.className = 'meet-caption-item';
       if (translated && translated !== original) {
@@ -1633,7 +1776,13 @@
       } else {
         div.innerHTML = `<div class="meet-caption-trans">${speaker}: ${original}</div>`;
       }
-      meetTranscriptBox.appendChild(div);
+
+      const interimEl = document.getElementById('meetInterimLine');
+      if (interimEl) {
+        meetTranscriptBox.insertBefore(div, interimEl);
+      } else {
+        meetTranscriptBox.appendChild(div);
+      }
       meetTranscriptBox.scrollTop = meetTranscriptBox.scrollHeight;
     }
 
@@ -1671,16 +1820,18 @@
       const leavingRoomId = currentRoomId;
       currentRoomId = null;
 
-      // Reset Full Screen if active
+      if (meetRecRestartTimer) clearTimeout(meetRecRestartTimer);
+      meetSpeechQueue.length = 0;
+      isMeetSpeakingTTS = false;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
       isFullScreenMeet = false;
       document.body.classList.remove('meet-fullscreen-mode');
       toggleScreenSizeBtn.innerText = '⛶ Full Screen';
 
-      // Unsubscribe Firestore listeners
       unsubscribers.forEach(fn => { try { fn(); } catch (e) {} });
       unsubscribers = [];
 
-      // Remove participant record from Firestore
       if (leavingRoomId && window.vaaniDb && window.vaaniFirestoreTools?.deleteDoc) {
         try {
           const { doc, deleteDoc } = window.vaaniFirestoreTools;
@@ -1688,7 +1839,10 @@
         } catch (e) {}
       }
 
-      if (meetRecognition) { try { meetRecognition.stop(); } catch (e) {} }
+      if (meetRecognition) {
+        try { meetRecognition.onend = null; meetRecognition.stop(); } catch (e) {}
+        meetRecognition = null;
+      }
       Object.keys(peerConnections).forEach(pid => removePeerConnection(pid));
 
       if (localStream) {
