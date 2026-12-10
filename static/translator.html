@@ -1131,13 +1131,55 @@
     async function translateTextAPI(text, src, tgt) {
       if (!text || !text.trim()) return '';
       if (src === tgt) return text;
-      const res = await fetch('/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, source: src, target: tgt })
-      });
-      const data = await res.json();
-      return data.translation || '';
+
+      // 1. Primary: Try backend /translate endpoint first (supports multiple JSON field names)
+      try {
+        const res = await fetch('/translate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text,
+            source: src,
+            target: tgt,
+            source_lang: src,
+            target_lang: tgt
+          })
+        });
+
+        if (res.ok) {
+          const raw = await res.text();
+          try {
+            const data = JSON.parse(raw);
+            const result = data.translation || data.translated_text || data.translatedText || data.result || data.text;
+            if (result && typeof result === 'string' && result.trim()) {
+              return result.trim();
+            }
+          } catch (_) {
+            if (raw && raw.trim() && !raw.trim().startsWith('<')) {
+              return raw.trim();
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('Backend /translate fallback triggered:', err);
+      }
+
+      // 2. Fallback: Direct client-side translation endpoint so Standard/2-Way/Camera/Meet never fail
+      try {
+        const srcCode = (src && src !== 'auto') ? src : 'auto';
+        const gtxUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(srcCode)}&tl=${encodeURIComponent(tgt)}&dt=t&q=${encodeURIComponent(text)}`;
+        const gRes = await fetch(gtxUrl);
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          if (Array.isArray(gData) && Array.isArray(gData[0])) {
+            return gData[0].map(chunk => chunk[0]).join('');
+          }
+        }
+      } catch (err2) {
+        console.error('Fallback translation error:', err2);
+      }
+
+      return '';
     }
 
     function speakText(text, langCode, cancelPrevious = true) {
@@ -1540,7 +1582,7 @@
       toggleCamBtn.classList.toggle('off', !isCamEnabled);
     });
 
-    // Screen Sharing Engine (Replaces camera video track across all peers seamlessly)
+    // Screen Sharing Engine
     async function stopScreenShare() {
       if (!isScreenSharing) return;
       isScreenSharing = false;
@@ -1734,7 +1776,6 @@
 
       localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
 
-      // If screen sharing is already active when a new user joins, send screen track
       if (isScreenSharing && screenStream) {
         const screenTrack = screenStream.getVideoTracks()[0];
         const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
@@ -2012,7 +2053,6 @@
               }
 
               appendMeetCaption(speakerLabel, data.text, finalTranslated, isChat);
-              // Speak aloud only for voice captions (not typed links/chat messages)
               if (!isChat) {
                 enqueueMeetSpeech(finalTranslated, myPreferredLang);
               }
