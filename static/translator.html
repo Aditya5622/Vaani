@@ -701,6 +701,12 @@
       color: #fca5a5;
     }
 
+    .av-toggle.sharing {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: #10b981;
+      color: #6ee7b7;
+    }
+
     .meet-live-status {
       font-size: 11px;
       color: #60a5fa;
@@ -708,6 +714,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
     }
 
     .meet-transcript-box {
@@ -715,9 +723,10 @@
       border: 1px solid var(--border-glass);
       border-radius: 12px;
       padding: 10px;
-      height: 165px;
+      height: 155px;
       overflow-y: auto;
       font-size: 12px;
+      margin-bottom: 8px;
     }
 
     .meet-caption-item {
@@ -730,6 +739,35 @@
     .meet-caption-orig { color: var(--text-muted); font-size: 11px; }
     .meet-caption-trans { color: var(--text-heading); font-weight: 600; }
     .meet-interim-line { color: #93c5fd; font-style: italic; padding: 4px; font-size: 11.5px; }
+
+    /* In-Call Live Chat Input Row */
+    .meet-chat-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .meet-chat-input {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-glass);
+      background: var(--surface-inner);
+      color: var(--text-heading);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .meet-chat-send-btn {
+      background: var(--accent-primary);
+      color: #fff;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
 
     /* Recent History */
     .history-section {
@@ -952,18 +990,28 @@
         <div class="meet-av-bar">
           <button class="av-toggle" id="toggleMicBtn">🎙️ Mic On</button>
           <button class="av-toggle" id="toggleCamBtn">📷 Cam On</button>
+          <button class="av-toggle" id="toggleScreenShareBtn">🖥️ Share Screen</button>
           <button class="meet-btn meet-btn-end" id="leaveRoomBtn">📞 Leave</button>
         </div>
 
         <div class="meet-live-status">
           <span id="meetSpeechStatus">🎙️ Listening in your language...</span>
-          <span style="color:var(--text-muted);">Left dropdown = Your Voice</span>
+          <div style="display:flex; gap:5px;">
+            <button class="mini-btn" id="exportMeetTxtBtn" style="padding:3px 7px; font-size:11px;" title="Download Meet Transcript as TXT">💾 TXT</button>
+            <button class="mini-btn" id="exportMeetPdfBtn" style="padding:3px 7px; font-size:11px;" title="Download Meet Transcript as PDF">📄 PDF</button>
+          </div>
         </div>
 
         <div class="meet-transcript-box" id="meetTranscriptBox">
           <div style="color:var(--text-muted); text-align:center;" id="meetPlaceholderMsg">
-            Live translated captions will appear here as anyone speaks...
+            Live translated captions &amp; chat messages will appear here...
           </div>
+        </div>
+
+        <!-- In-Call Live Translated Chat Box -->
+        <div class="meet-chat-row">
+          <input type="text" id="meetChatInput" class="meet-chat-input" placeholder="Type message or link (auto-translates)...">
+          <button id="meetChatSendBtn" class="meet-chat-send-btn">Send ➤</button>
         </div>
       </div>
     </div>
@@ -1365,29 +1413,35 @@
     const localVideo = document.getElementById('localVideo');
     const toggleMicBtn = document.getElementById('toggleMicBtn');
     const toggleCamBtn = document.getElementById('toggleCamBtn');
+    const toggleScreenShareBtn = document.getElementById('toggleScreenShareBtn');
+    const exportMeetTxtBtn = document.getElementById('exportMeetTxtBtn');
+    const exportMeetPdfBtn = document.getElementById('exportMeetPdfBtn');
     const meetSpeechStatus = document.getElementById('meetSpeechStatus');
     const meetTranscriptBox = document.getElementById('meetTranscriptBox');
+    const meetChatInput = document.getElementById('meetChatInput');
+    const meetChatSendBtn = document.getElementById('meetChatSendBtn');
 
     const peerConnections = {};
     const remoteVideosMap = {};
     const pendingCandidatesMap = {};
+    let meetTranscriptRecords = [];
     let unsubscribers = [];
     let localStream = null;
+    let screenStream = null;
     let meetRecRestartTimer = null;
     let isMeetRecRunning = false;
     let isMicEnabled = true;
     let isCamEnabled = true;
+    let isScreenSharing = false;
     let isFullScreenMeet = false;
     const myPeerId = 'peer_' + Math.random().toString(36).substring(2, 9);
 
-    // Build Direct Invite URL
     function getDirectInviteUrl(roomId) {
       const url = new URL(window.location.href);
       url.searchParams.set('room', roomId);
       return url.toString();
     }
 
-    // Check if user opened page via a shared ?room=XXXXXX Invite Link
     const urlParams = new URLSearchParams(window.location.search);
     const roomFromUrl = (urlParams.get('room') || '').trim().toUpperCase();
     if (roomFromUrl) {
@@ -1486,13 +1540,66 @@
       toggleCamBtn.classList.toggle('off', !isCamEnabled);
     });
 
+    // Screen Sharing Engine (Replaces camera video track across all peers seamlessly)
+    async function stopScreenShare() {
+      if (!isScreenSharing) return;
+      isScreenSharing = false;
+      if (screenStream) {
+        screenStream.getTracks().forEach(t => t.stop());
+        screenStream = null;
+      }
+      if (localStream) {
+        const camTrack = localStream.getVideoTracks()[0];
+        localVideo.srcObject = localStream;
+        if (camTrack) {
+          camTrack.enabled = isCamEnabled;
+          Object.values(peerConnections).forEach(pc => {
+            const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
+            if (sender) sender.replaceTrack(camTrack);
+          });
+        }
+      }
+      toggleScreenShareBtn.innerText = '🖥️ Share Screen';
+      toggleScreenShareBtn.classList.remove('sharing');
+    }
+
+    toggleScreenShareBtn.addEventListener('click', async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        return alert('Screen sharing is not supported on this browser/device.');
+      }
+      if (isScreenSharing) {
+        await stopScreenShare();
+        return;
+      }
+      try {
+        screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        const screenTrack = screenStream.getVideoTracks()[0];
+        if (!screenTrack) return;
+
+        isScreenSharing = true;
+        localVideo.srcObject = screenStream;
+        toggleScreenShareBtn.innerText = '🛑 Stop Share';
+        toggleScreenShareBtn.classList.add('sharing');
+
+        Object.values(peerConnections).forEach(pc => {
+          const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
+          if (sender) sender.replaceTrack(screenTrack);
+        });
+
+        screenTrack.onended = () => {
+          stopScreenShare();
+        };
+      } catch (err) {
+        console.log('Screen share cancelled:', err);
+      }
+    });
+
     copyRoomBtn.addEventListener('click', () => {
       navigator.clipboard.writeText(currentRoomId);
       copyRoomBtn.innerText = '✅ Copied';
       setTimeout(() => (copyRoomBtn.innerText = '📋 Code'), 1500);
     });
 
-    // Direct Invite Link Share / Copy Button
     shareInviteBtn.addEventListener('click', async () => {
       if (!currentRoomId) return;
       const inviteUrl = getDirectInviteUrl(currentRoomId);
@@ -1500,20 +1607,75 @@
 
       if (navigator.share) {
         try {
-          await navigator.share({
-            title: 'Vaani Live AI Meet',
-            text: shareText,
-            url: inviteUrl
-          });
+          await navigator.share({ title: 'Vaani Live AI Meet', text: shareText, url: inviteUrl });
           return;
-        } catch (err) {
-          // Fallback to clipboard if user cancels or share fails
-        }
+        } catch (err) {}
       }
 
       await navigator.clipboard.writeText(`${shareText} ${inviteUrl}`);
       shareInviteBtn.innerText = '✅ Link Copied!';
       setTimeout(() => (shareInviteBtn.innerText = '🔗 Invite Link'), 2000);
+    });
+
+    // Export Meet Transcript (TXT & PDF)
+    exportMeetTxtBtn.addEventListener('click', () => {
+      if (!meetTranscriptRecords.length) return alert('No meeting conversation to export yet.');
+      const header = `Vaani Live AI Meet Transcript (Room: ${currentRoomId || 'N/A'})\n=====================================================\n\n`;
+      const body = meetTranscriptRecords.map(r => {
+        const transPart = (r.translated && r.translated !== r.original) ? `\n   -> Translated: ${r.translated}` : '';
+        return `[${r.time}] (${r.kind}) ${r.speaker}: ${r.original}${transPart}`;
+      }).join('\n\n');
+      const blob = new Blob([header + body], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Vaani_Meet_${currentRoomId || 'Transcript'}.txt`;
+      a.click();
+    });
+
+    exportMeetPdfBtn.addEventListener('click', () => {
+      if (!meetTranscriptRecords.length) return alert('No meeting conversation to export yet.');
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      doc.setFontSize(14);
+      doc.text(`Vaani Meet Transcript — Room: ${currentRoomId || 'N/A'}`, 14, 18);
+      doc.setFontSize(10);
+      let y = 28;
+      meetTranscriptRecords.forEach(r => {
+        const lineText = (r.translated && r.translated !== r.original)
+          ? `[${r.time}] ${r.speaker} (${r.kind}): ${r.original}  =>  ${r.translated}`
+          : `[${r.time}] ${r.speaker} (${r.kind}): ${r.original}`;
+        const lines = doc.splitTextToSize(lineText, 180);
+        if (y + lines.length * 6 > 280) { doc.addPage(); y = 20; }
+        doc.text(lines, 14, y);
+        y += lines.length * 6 + 4;
+      });
+      doc.save(`Vaani_Meet_${currentRoomId || 'Transcript'}.pdf`);
+    });
+
+    // In-Call Live Translated Chat Sender
+    async function sendMeetChatMessage() {
+      const msg = meetChatInput.value.trim();
+      if (!msg || !currentRoomId || !window.vaaniDb || !window.vaaniFirestoreTools) return;
+      meetChatInput.value = '';
+      const { collection, addDoc, serverTimestamp } = window.vaaniFirestoreTools;
+      const myName = window.vaaniAuth?.currentUser?.displayName?.split(' ')[0] || 'User';
+
+      await addDoc(collection(window.vaaniDb, 'meetings', currentRoomId, 'captions'), {
+        senderId: myPeerId,
+        senderName: myName,
+        text: msg,
+        spokenLang: sourceLang.value,
+        msgType: 'chat',
+        createdAt: serverTimestamp()
+      });
+    }
+
+    meetChatSendBtn.addEventListener('click', sendMeetChatMessage);
+    meetChatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        sendMeetChatMessage();
+      }
     });
 
     function addRemoteVideoTile(peerId, peerName, stream) {
@@ -1572,6 +1734,13 @@
 
       localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
 
+      // If screen sharing is already active when a new user joins, send screen track
+      if (isScreenSharing && screenStream) {
+        const screenTrack = screenStream.getVideoTracks()[0];
+        const sender = pc.getSenders().find(s => s.track && s.track.kind === 'video');
+        if (sender && screenTrack) sender.replaceTrack(screenTrack);
+      }
+
       pc.ontrack = (event) => {
         if (event.streams && event.streams[0]) {
           addRemoteVideoTile(remotePeerId, remotePeerName, event.streams[0]);
@@ -1604,6 +1773,7 @@
       const myName = window.vaaniAuth?.currentUser?.displayName?.split(' ')[0] || 'User';
 
       currentRoomId = roomId;
+      meetTranscriptRecords = [];
       const roomRef = doc(db, 'meetings', currentRoomId);
 
       if (isHost) {
@@ -1693,7 +1863,6 @@
       });
       unsubscribers.push(unsubParticipants);
 
-      // Update browser URL cleanly with ?room=ID so reloading or sharing works seamlessly
       window.history.replaceState({}, '', getDirectInviteUrl(currentRoomId));
       inviteBanner.style.display = 'none';
 
@@ -1788,6 +1957,7 @@
             senderName: myName,
             text: cleanFinal,
             spokenLang: sourceLang.value,
+            msgType: 'voice',
             createdAt: serverTimestamp()
           });
         }
@@ -1813,7 +1983,7 @@
 
     function listenToPartnerCaptions(db, collection, query, orderBy, onSnapshot) {
       const q = query(collection(db, 'meetings', currentRoomId, 'captions'), orderBy('createdAt', 'asc'));
-      meetTranscriptBox.innerHTML = '<div style="color:var(--text-muted); text-align:center;" id="meetPlaceholderMsg">Live translated captions will appear here as anyone speaks...</div>';
+      meetTranscriptBox.innerHTML = '<div style="color:var(--text-muted); text-align:center;" id="meetPlaceholderMsg">Live translated captions &amp; chat messages will appear here...</div>';
 
       const unsubCaptions = onSnapshot(q, async (snapshot) => {
         for (const change of snapshot.docChanges()) {
@@ -1821,12 +1991,13 @@
             const data = change.doc.data();
             const isMe = data.senderId === myPeerId;
             const speakerLabel = isMe ? 'You' : (data.senderName || 'Partner');
+            const isChat = data.msgType === 'chat';
 
             if (isMe) {
-              appendMeetCaption('You', data.text, null);
+              appendMeetCaption('You', data.text, null, isChat);
             } else {
               if (!liveMeetTransToggle.checked) {
-                appendMeetCaption(speakerLabel, data.text, null);
+                appendMeetCaption(speakerLabel, data.text, null, isChat);
                 continue;
               }
               const myPreferredLang = sourceLang.value;
@@ -1840,8 +2011,11 @@
                 }
               }
 
-              appendMeetCaption(speakerLabel, data.text, finalTranslated);
-              enqueueMeetSpeech(finalTranslated, myPreferredLang);
+              appendMeetCaption(speakerLabel, data.text, finalTranslated, isChat);
+              // Speak aloud only for voice captions (not typed links/chat messages)
+              if (!isChat) {
+                enqueueMeetSpeech(finalTranslated, myPreferredLang);
+              }
             }
           }
         }
@@ -1849,17 +2023,22 @@
       unsubscribers.push(unsubCaptions);
     }
 
-    function appendMeetCaption(speaker, original, translated) {
+    function appendMeetCaption(speaker, original, translated, isChat = false) {
       const ph = document.getElementById('meetPlaceholderMsg');
       if (ph) ph.remove();
 
+      const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const kind = isChat ? 'Chat' : 'Voice';
+      meetTranscriptRecords.push({ speaker, original, translated, time, kind });
+
+      const icon = isChat ? '💬' : '🔊';
       const div = document.createElement('div');
       div.className = 'meet-caption-item';
       if (translated && translated !== original) {
-        div.innerHTML = `<div class="meet-caption-orig">${speaker}: ${original}</div>
-                         <div class="meet-caption-trans">🔊 ${translated}</div>`;
+        div.innerHTML = `<div class="meet-caption-orig">${isChat ? '💬 ' : ''}${speaker} • ${time}: ${original}</div>
+                         <div class="meet-caption-trans">${icon} ${translated}</div>`;
       } else {
-        div.innerHTML = `<div class="meet-caption-trans">${speaker}: ${original}</div>`;
+        div.innerHTML = `<div class="meet-caption-trans">${isChat ? '💬 ' : ''}${speaker} • ${time}: ${original}</div>`;
       }
 
       const interimEl = document.getElementById('meetInterimLine');
@@ -1917,7 +2096,8 @@
       const leavingRoomId = currentRoomId;
       currentRoomId = null;
 
-      // Clear ?room= parameter from URL on leave
+      await stopScreenShare();
+
       const cleanUrl = new URL(window.location.href);
       cleanUrl.searchParams.delete('room');
       window.history.replaceState({}, '', cleanUrl.toString());
@@ -2021,7 +2201,6 @@
           lastLogin: serverTimestamp()
         }, { merge: true });
 
-        // Automatically join the room if user arrived via ?room=XXXXXX Invite Link
         if (typeof window.autoJoinInvitedRoom === 'function') {
           window.autoJoinInvitedRoom();
         }
