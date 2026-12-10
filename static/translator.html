@@ -564,6 +564,17 @@
     .meet-btn-join { background: #10b981; color: #fff; }
     .meet-btn-end { background: #ef4444; color: #fff; }
 
+    .invite-banner {
+      display: none;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: var(--text-heading);
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+
     .meet-trans-bar {
       display: flex;
       align-items: center;
@@ -576,6 +587,28 @@
       border-radius: 10px;
       margin-bottom: 10px;
       font-size: 12px;
+    }
+
+    .room-action-pill {
+      background: var(--surface-card);
+      border: 1px solid var(--border-glass);
+      color: #93c5fd;
+      padding: 3px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .invite-share-pill {
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
     }
 
     .screen-size-btn {
@@ -881,6 +914,10 @@
 
     <!-- 4. Multi-Device Zoom-Style Live Translation Meet View -->
     <div id="meetView" style="display: none;">
+      <div class="invite-banner" id="inviteBanner">
+        🔗 You were invited to Room <strong id="invitedRoomLabel">---</strong>. Sign in with Google above or tap <strong>Join</strong> below!
+      </div>
+
       <div class="meet-lobby" id="meetLobby">
         <button class="meet-btn meet-btn-create" id="createRoomBtn">➕ Create Meet</button>
         <input type="text" id="roomCodeInput" class="meet-input" placeholder="Enter Room ID">
@@ -889,10 +926,11 @@
 
       <div id="activeMeetArea" style="display: none;">
         <div class="meet-trans-bar">
-          <div>
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:5px;">
             <strong>Room: <span id="displayRoomId" style="color:#60a5fa;">---</span></strong>
-            <span id="participantCountBadge" style="margin-left:6px; font-size:11px; color:#10b981;">(1 Connected)</span>
-            <button id="copyRoomBtn" style="margin-left:5px; cursor:pointer; background:none; border:none; color:#93c5fd; font-size:11.5px;">📋 Copy</button>
+            <span id="participantCountBadge" style="font-size:11px; color:#10b981;">(1 Connected)</span>
+            <button id="copyRoomBtn" class="room-action-pill" title="Copy Room Code">📋 Code</button>
+            <button id="shareInviteBtn" class="invite-share-pill" title="Share Direct Meeting Link">🔗 Invite Link</button>
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
             <button id="toggleScreenSizeBtn" class="screen-size-btn" title="Switch Small / Full Screen">⛶ Full Screen</button>
@@ -942,9 +980,10 @@
 
   <!-- Core Application JavaScript -->
   <script>
-    // Global Meet state declared first so early helpers never hit Temporal Dead Zone
+    // Global Meet state declared first
     let currentRoomId = null;
     let meetRecognition = null;
+    let pendingInviteRoomId = null;
 
     // 1. Theme Engine
     const themeToggleBtn = document.getElementById('themeToggleBtn');
@@ -1312,11 +1351,14 @@
     const joinRoomBtn = document.getElementById('joinRoomBtn');
     const leaveRoomBtn = document.getElementById('leaveRoomBtn');
     const roomCodeInput = document.getElementById('roomCodeInput');
+    const inviteBanner = document.getElementById('inviteBanner');
+    const invitedRoomLabel = document.getElementById('invitedRoomLabel');
     const meetLobby = document.getElementById('meetLobby');
     const activeMeetArea = document.getElementById('activeMeetArea');
     const displayRoomId = document.getElementById('displayRoomId');
     const participantCountBadge = document.getElementById('participantCountBadge');
     const copyRoomBtn = document.getElementById('copyRoomBtn');
+    const shareInviteBtn = document.getElementById('shareInviteBtn');
     const toggleScreenSizeBtn = document.getElementById('toggleScreenSizeBtn');
     const liveMeetTransToggle = document.getElementById('liveMeetTransToggle');
     const videoGrid = document.getElementById('videoGrid');
@@ -1337,6 +1379,24 @@
     let isCamEnabled = true;
     let isFullScreenMeet = false;
     const myPeerId = 'peer_' + Math.random().toString(36).substring(2, 9);
+
+    // Build Direct Invite URL
+    function getDirectInviteUrl(roomId) {
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', roomId);
+      return url.toString();
+    }
+
+    // Check if user opened page via a shared ?room=XXXXXX Invite Link
+    const urlParams = new URLSearchParams(window.location.search);
+    const roomFromUrl = (urlParams.get('room') || '').trim().toUpperCase();
+    if (roomFromUrl) {
+      pendingInviteRoomId = roomFromUrl;
+      roomCodeInput.value = roomFromUrl;
+      invitedRoomLabel.innerText = roomFromUrl;
+      inviteBanner.style.display = 'block';
+      switchMode(modeMeet, meetView);
+    }
 
     // Sequential Audio Queue for Meet Translations
     const meetSpeechQueue = [];
@@ -1429,7 +1489,31 @@
     copyRoomBtn.addEventListener('click', () => {
       navigator.clipboard.writeText(currentRoomId);
       copyRoomBtn.innerText = '✅ Copied';
-      setTimeout(() => (copyRoomBtn.innerText = '📋 Copy'), 1500);
+      setTimeout(() => (copyRoomBtn.innerText = '📋 Code'), 1500);
+    });
+
+    // Direct Invite Link Share / Copy Button
+    shareInviteBtn.addEventListener('click', async () => {
+      if (!currentRoomId) return;
+      const inviteUrl = getDirectInviteUrl(currentRoomId);
+      const shareText = `Join my Vaani Live AI-Translated Meet (Room: ${currentRoomId}):`;
+
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: 'Vaani Live AI Meet',
+            text: shareText,
+            url: inviteUrl
+          });
+          return;
+        } catch (err) {
+          // Fallback to clipboard if user cancels or share fails
+        }
+      }
+
+      await navigator.clipboard.writeText(`${shareText} ${inviteUrl}`);
+      shareInviteBtn.innerText = '✅ Link Copied!';
+      setTimeout(() => (shareInviteBtn.innerText = '🔗 Invite Link'), 2000);
     });
 
     function addRemoteVideoTile(peerId, peerName, stream) {
@@ -1609,6 +1693,10 @@
       });
       unsubscribers.push(unsubParticipants);
 
+      // Update browser URL cleanly with ?room=ID so reloading or sharing works seamlessly
+      window.history.replaceState({}, '', getDirectInviteUrl(currentRoomId));
+      inviteBanner.style.display = 'none';
+
       displayRoomId.innerText = currentRoomId;
       meetLobby.style.display = 'none';
       activeMeetArea.style.display = 'block';
@@ -1783,6 +1871,30 @@
       meetTranscriptBox.scrollTop = meetTranscriptBox.scrollHeight;
     }
 
+    async function joinRoomByCode(code) {
+      try {
+        if (!window.vaaniAuth?.currentUser) {
+          alert('Please Sign in with Google at the top first to join this Meet.');
+          return;
+        }
+        const cleanCode = (code || '').trim().toUpperCase();
+        if (!cleanCode) return alert('Please enter a Room ID');
+
+        await initMediaDevices();
+        await setupMultiDeviceRoom(cleanCode, false);
+      } catch (err) {
+        alert('Join Error: ' + err.message);
+      }
+    }
+
+    window.autoJoinInvitedRoom = function() {
+      if (pendingInviteRoomId && !currentRoomId) {
+        const targetRoom = pendingInviteRoomId;
+        pendingInviteRoomId = null;
+        joinRoomByCode(targetRoom);
+      }
+    };
+
     createRoomBtn.addEventListener('click', async () => {
       try {
         if (!window.vaaniAuth?.currentUser) {
@@ -1797,25 +1909,18 @@
       }
     });
 
-    joinRoomBtn.addEventListener('click', async () => {
-      try {
-        if (!window.vaaniAuth?.currentUser) {
-          alert('Please Sign in with Google at the top first to join a Meet.');
-          return;
-        }
-        const code = roomCodeInput.value.trim().toUpperCase();
-        if (!code) return alert('Please enter a Room ID');
-
-        await initMediaDevices();
-        await setupMultiDeviceRoom(code, false);
-      } catch (err) {
-        alert('Join Error: ' + err.message);
-      }
+    joinRoomBtn.addEventListener('click', () => {
+      joinRoomByCode(roomCodeInput.value);
     });
 
     leaveRoomBtn.addEventListener('click', async () => {
       const leavingRoomId = currentRoomId;
       currentRoomId = null;
+
+      // Clear ?room= parameter from URL on leave
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('room');
+      window.history.replaceState({}, '', cleanUrl.toString());
 
       if (meetRecRestartTimer) clearTimeout(meetRecRestartTimer);
       meetSpeechQueue.length = 0;
@@ -1915,6 +2020,11 @@
           photoURL: user.photoURL,
           lastLogin: serverTimestamp()
         }, { merge: true });
+
+        // Automatically join the room if user arrived via ?room=XXXXXX Invite Link
+        if (typeof window.autoJoinInvitedRoom === 'function') {
+          window.autoJoinInvitedRoom();
+        }
       } else {
         googleSignInBtn.style.display = 'flex';
         userPill.style.display = 'none';
